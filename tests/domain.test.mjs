@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {nextMonth,addDays,validCNPJ,normalizeRecord,completeRecord,calendar,validateBackup,blankState,percent,money,demoState} from '../web/domain.js';
+import {alertKey,dismissAlerts,visibleAlerts,financeSummary,normalizeFinance,nextMonth,addDays,validCNPJ,normalizeRecord,completeRecord,calendar,validateBackup,blankState,percent,money,demoState} from '../web/domain.js';
 const record=(x={})=>normalizeRecord({id:'r1',type:'bill',title:'Fatura',date:'2026-01-31',amount:12345,...x});
 test('mensalidade respeita fevereiro e ano bissexto',()=>{assert.equal(nextMonth('2026-01-31'),'2026-02-28');assert.equal(nextMonth('2028-01-31'),'2028-02-29');assert.equal(nextMonth('2026-12-31'),'2027-01-31');});
 test('dias atravessam meses e anos',()=>assert.equal(addDays('2026-12-31',1),'2027-01-01'));
@@ -22,3 +22,10 @@ test('real brasileiro usa centavos',()=>assert.match(money(12345),/123,45/));
 test('mensalidade retoma dia original após mês curto',()=>{const r=record({repeat:'monthly'});let rows=completeRecord([r],r.id);const next=rows[1];rows=completeRecord(rows,next.id);assert.equal(rows[2].date,'2026-03-31');});
 test('ICS de fim de mês contém ajuste ao último dia válido',()=>assert.ok(calendar([record({repeat:'monthly'})]).includes('BYMONTHDAY=28,29,30,31;BYSETPOS=-1')));
 test('rejeita lembretes negativos ou não finitos',()=>{assert.throws(()=>record({reminder:-1}));assert.throws(()=>record({reminder:Infinity}));});
+
+test('backup antigo mantém registros e migra finanças sem apagar dados',()=>{const old={...blankState()};delete old.finance;old.records=[record()];const restored=validateBackup(old);assert.equal(restored.records[0].amount,12345);assert.deepEqual(restored.finance,{monthlyIncome:0,monthlyExpenses:0,transactions:[],capital:0,cards:[]});});
+test('resumo financeiro separa pessoal e CNPJ e indica déficit',()=>{const companies=[{id:'c1'}];const finance=normalizeFinance({monthlyIncome:300000,monthlyExpenses:200000,transactions:[{id:'1',kind:'expense',title:'Mercado',date:'2026-12-01',amount:50000,companyId:''},{id:'2',kind:'income',title:'Venda',date:'2026-12-01',amount:100000,companyId:'c1'},{id:'3',kind:'expense',title:'Custo',date:'2026-12-01',amount:120000,companyId:'c1'}]},companies);assert.equal(financeSummary(finance,'2026-12').balance,50000);assert.deepEqual(financeSummary(finance,'2026-12','c1'),{income:100000,expenses:120000,balance:-20000,percentage:20});assert.equal(financeSummary(finance,'2026-11').income,300000);});
+
+test('marcar todos os avisos persiste no backup e não reaparece em nova sessão',()=>{const r=record({date:'2026-12-01'});const state={...blankState(),records:[r]};const alerts=dismissAlerts(state.alerts,[r]);const restored=validateBackup({...state,alerts});assert.equal(visibleAlerts(restored.records,restored.alerts,'2026-12-02').length,0);assert.equal(restored.alerts.dismissed[0],alertKey(r));assert.equal(visibleAlerts([record({id:'nova',date:'2026-12-02'})],restored.alerts,'2026-12-02').length,1);});
+
+test('capital e cartões persistem sem expor número ou CVV',()=>{const data={...blankState(),finance:{...blankState().finance,capital:125000,cards:[{id:'card-1',name:'Principal',closingDay:5,dueDay:12,limit:300000}]}};assert.deepEqual(validateBackup(data).finance,data.finance);assert.throws(()=>validateBackup({...data,finance:{...data.finance,cards:[{...data.finance.cards[0],dueDay:40}]}}));});
