@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {financeSummary,normalizeFinance,nextMonth,addDays,validCNPJ,normalizeRecord,completeRecord,calendar,validateBackup,blankState,percent,money,demoState} from '../web/domain.js';
+import {alertKey,dismissAlerts,visibleAlerts,financeSummary,normalizeFinance,nextMonth,addDays,validCNPJ,normalizeRecord,completeRecord,calendar,validateBackup,blankState,percent,money,demoState} from '../web/domain.js';
 const record=(x={})=>normalizeRecord({id:'r1',type:'bill',title:'Fatura',date:'2026-01-31',amount:12345,...x});
 test('mensalidade respeita fevereiro e ano bissexto',()=>{assert.equal(nextMonth('2026-01-31'),'2026-02-28');assert.equal(nextMonth('2028-01-31'),'2028-02-29');assert.equal(nextMonth('2026-12-31'),'2027-01-31');});
 test('dias atravessam meses e anos',()=>assert.equal(addDays('2026-12-31',1),'2027-01-01'));
@@ -25,3 +25,5 @@ test('rejeita lembretes negativos ou não finitos',()=>{assert.throws(()=>record
 
 test('backup antigo mantém registros e migra finanças sem apagar dados',()=>{const old={...blankState()};delete old.finance;old.records=[record()];const restored=validateBackup(old);assert.equal(restored.records[0].amount,12345);assert.deepEqual(restored.finance,{monthlyIncome:0,monthlyExpenses:0,transactions:[]});});
 test('resumo financeiro separa pessoal e CNPJ e indica déficit',()=>{const companies=[{id:'c1'}];const finance=normalizeFinance({monthlyIncome:300000,monthlyExpenses:200000,transactions:[{id:'1',kind:'expense',title:'Mercado',date:'2026-12-01',amount:50000,companyId:''},{id:'2',kind:'income',title:'Venda',date:'2026-12-01',amount:100000,companyId:'c1'},{id:'3',kind:'expense',title:'Custo',date:'2026-12-01',amount:120000,companyId:'c1'}]},companies);assert.equal(financeSummary(finance,'2026-12').balance,50000);assert.deepEqual(financeSummary(finance,'2026-12','c1'),{income:100000,expenses:120000,balance:-20000,percentage:20});assert.equal(financeSummary(finance,'2026-11').income,300000);});
+
+test('marcar todos os avisos persiste no backup e não reaparece em nova sessão',()=>{const r=record({date:'2026-12-01'});const state={...blankState(),records:[r]};const alerts=dismissAlerts(state.alerts,[r]);const restored=validateBackup({...state,alerts});assert.equal(visibleAlerts(restored.records,restored.alerts,'2026-12-02').length,0);assert.equal(restored.alerts.dismissed[0],alertKey(r));assert.equal(visibleAlerts([record({id:'nova',date:'2026-12-02'})],restored.alerts,'2026-12-02').length,1);});
