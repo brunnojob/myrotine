@@ -45,7 +45,7 @@ export function validateBackup(data){
  const companies=data.companies.map(c=>{if(!validCNPJ(String(c.cnpj))||!String(c.name||'').trim())throw new Error('Empresa inválida no backup.');return {id:String(c.id).slice(0,100),name:String(c.name).slice(0,160),cnpj:String(c.cnpj).slice(0,30)};});
  return {version:1,profile:{name:String(data.profile?.name||'').slice(0,60),focus:String(data.profile?.focus||'').slice(0,200)},records,companies,finance:normalizeFinance(data.finance,companies)};
 }
-export function demoState(){const date=today();return {version:1,profile:{name:'Alex',focus:'Fazer espaço para o que importa.'},companies:[{id:'demo-company',name:'Estúdio Horizonte',cnpj:'11.222.333/0001-81'}],records:[
+export function demoState(){const date=today();return {version:1,profile:{name:'Alex',focus:'Fazer espaço para o que importa.'},finance:{monthlyIncome:450000,monthlyExpenses:210000,transactions:[]},companies:[{id:'demo-company',name:'Estúdio Horizonte',cnpj:'11.222.333/0001-81'}],records:[
  {type:'exercise',title:'Caminhada no parque',date,time:'07:00',category:'Saúde',status:'done',repeat:'daily'},
  {type:'task',title:'Planejar as prioridades do dia',date,time:'08:30',category:'Pessoal',status:'done'},
  {type:'service',title:'Identidade visual · Café Aurora',date,time:'10:00',category:'Trabalho',status:'doing',amount:240000,companyId:'demo-company',contact:'Café Aurora'},
