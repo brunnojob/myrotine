@@ -73,3 +73,5 @@
 .career-next-row .overdue{color:#b24737;font-weight:700}
 .career-match{line-height:1.55;font-size:.88rem;max-width:760px}
 @media(max-width:700px){.career-item{align-items:flex-start;flex-direction:column}.career-next-row{align-items:flex-start}}
+
+.career-list .career-item .career-match{margin:10px 0}.career-list .career-item button:disabled{opacity:.55;cursor:default}.career-list .career-toolbar .field{min-width:min(100%,340px);flex:1}.career-list .career-toolbar input{width:100%}
