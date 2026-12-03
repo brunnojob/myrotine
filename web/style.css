@@ -75,3 +75,16 @@
 @media(max-width:700px){.career-item{align-items:flex-start;flex-direction:column}.career-next-row{align-items:flex-start}}
 
 .career-list .career-item .career-match{margin:10px 0}.career-list .career-item button:disabled{opacity:.55;cursor:default}.career-list .career-toolbar .field{min-width:min(100%,340px);flex:1}.career-list .career-toolbar input{width:100%}
+
+/* Inventário digital */
+.asset-list{margin-top:20px}
+.asset-item{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:22px 0;border-top:1px solid var(--line)}
+.asset-item:first-child{border-top:0}
+.asset-item h3{margin:10px 0 5px}
+.asset-item p{color:var(--muted);margin:5px 0}
+.asset-item a{color:var(--green)}
+.asset-actions{display:flex;gap:8px;flex-wrap:wrap}
+.asset-filters{flex-wrap:wrap}
+.asset-checkbox{display:flex;align-items:center;gap:10px}
+.asset-checkbox input{width:auto}
+@media(max-width:760px){.asset-item{align-items:flex-start;flex-direction:column}}
