@@ -1,7 +1,7 @@
 import {normalizeRemotiveJobs} from '../scripts/sync-jobs.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {alertKey,dismissAlerts,visibleAlerts,financeSummary,normalizeFinance,nextMonth,addDays,validCNPJ,normalizeRecord,completeRecord,calendar,validateBackup,blankState,percent,money,demoState,normalizeCareer,parseLinkedInApplications,careerMatch} from '../web/domain.js';
+import {alertKey,dismissAlerts,visibleAlerts,financeSummary,normalizeFinance,nextMonth,addDays,validCNPJ,normalizeRecord,completeRecord,calendar,validateBackup,blankState,percent,money,demoState,normalizeAssets,assetForecast,assetAlertRecords,renewAsset,normalizeCareer,parseLinkedInApplications,careerMatch} from '../web/domain.js';
 const record=(x={})=>normalizeRecord({id:'r1',type:'bill',title:'Fatura',date:'2026-01-31',amount:12345,...x});
 test('mensalidade respeita fevereiro e ano bissexto',()=>{assert.equal(nextMonth('2026-01-31'),'2026-02-28');assert.equal(nextMonth('2028-01-31'),'2028-02-29');assert.equal(nextMonth('2026-12-31'),'2027-01-31');});
 test('dias atravessam meses e anos',()=>assert.equal(addDays('2026-12-31',1),'2027-01-01'));
@@ -74,4 +74,19 @@ test('vagas externas preservam fonte, endereço seguro e descrição em texto',(
  const data=normalizeRemotiveJobs({jobs:[{id:1,title:'Estágio em desenvolvimento',company_name:'Empresa',url:'https://remotive.com/remote-jobs/software-dev/123',candidate_required_location:'Worldwide',description:'<p>Java &amp; TypeScript</p>'},{id:2,title:'Ruim',company_name:'Outra',url:'javascript:alert(1)'}]},'2026-12-03T00:00:00Z');
  assert.equal(data.jobs.length,1);assert.equal(data.jobs[0].description,'Java & TypeScript');assert.equal(data.source,'Remotive');
  assert.throws(()=>normalizeRemotiveJobs({jobs:null}));
+});
+
+test('inventário migra backup antigo, mantém vinculação e valida datas',()=>{
+ const legacy=blankState();delete legacy.assets;assert.deepEqual(validateBackup(legacy).assets,[]);
+ const company={id:'c1',name:'Empresa',cnpj:'11.222.333/0001-81'};
+ const asset={id:'a1',kind:'domain',name:'exemplo.com',provider:'Registro',url:'https://registro.br',expiresAt:'2026-12-20',cycle:'yearly',cost:4900,autoRenew:false,companyId:'c1',notes:'',status:'active',remindDays:30};
+ const list=normalizeAssets([asset],[company]);assert.equal(list[0].anchorDay,20);
+ assert.deepEqual(validateBackup({...blankState(),companies:[company],assets:list}).assets,list);
+ assert.throws(()=>normalizeAssets([{...asset,url:'javascript:alert(1)'}],[company]));
+});
+test('renovação mensal preserva dia original e previsão considera ciclos',()=>{
+ const asset=normalizeAssets([{id:'a',kind:'subscription',name:'Serviço',provider:'',url:'',expiresAt:'2026-01-31',cycle:'monthly',cost:1000,autoRenew:false,companyId:'',notes:'',status:'active',remindDays:7}])[0];
+ const feb=renewAsset(asset);assert.equal(feb.expiresAt,'2026-02-28');assert.equal(renewAsset(feb).expiresAt,'2026-03-31');
+ assert.deepEqual(assetForecast([asset],'2026-01-01',90),{due:3,amount:3000});
+ assert.equal(assetAlertRecords([asset])[0].date,'2026-01-24');
 });
