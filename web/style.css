@@ -42,3 +42,5 @@
 .tour-card p{line-height:1.6}
 .tour-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:24px}
 @media(max-width:700px){.onboarding{padding:20px}.onboarding.compact{display:block}.onboarding-fields,.mode-options{grid-template-columns:1fr}.onboarding.compact button{margin-top:14px}}
+
+.onboarding-actions{display:flex;gap:8px;flex-wrap:wrap}
