@@ -17,3 +17,28 @@
 .credit-card-amex::after{content:"";position:absolute;z-index:-1;width:260px;height:260px;right:14%;top:8%;border:1px solid rgba(73,101,117,.22);border-radius:50%;box-shadow:0 0 0 24px rgba(255,255,255,.08),0 0 0 48px rgba(73,101,117,.06);pointer-events:none}
 .credit-card-amex small{color:#34546b;font-weight:700}.credit-card-amex h3{max-width:65%;font-size:22px;line-height:1.2;text-shadow:0 1px 0 rgba(255,255,255,.65)}.credit-card-amex p{color:#344e60}.credit-card-amex .amex-mark{position:absolute;right:24px;top:22px;padding:8px 9px;background:#175282;color:white;border:2px solid white;box-shadow:0 0 0 1px #175282;font-size:10px;font-weight:800;letter-spacing:.4px;line-height:1;text-align:center}.credit-card-amex .btn{position:relative}
 @media(max-width:480px){.credit-card-amex h3{max-width:100%;padding-top:38px}.credit-card-amex .amex-mark{top:18px;right:18px}}
+
+/* Boas-vindas e orientação */
+.onboarding{margin-bottom:24px;padding:28px 32px;background:linear-gradient(120deg,#fff 65%,#eff6dc);border:1px solid var(--line)}
+.onboarding h2{font-size:clamp(1.35rem,2vw,2rem);margin:8px 0}
+.onboarding p{color:var(--muted)}
+.onboarding .eyebrow{color:var(--green);font-size:.72rem;font-weight:800;letter-spacing:.14em}
+.onboarding.compact{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.onboarding-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:24px 0}
+.onboarding-fields input,.onboarding-fields select{width:100%}
+.mode-options{border:0;padding:0;margin:0 0 20px}
+.mode-options legend{font-weight:700;margin-bottom:12px}
+.mode-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mode-options legend{grid-column:1/-1}
+.mode-option{display:flex;gap:12px;align-items:flex-start;padding:16px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+.mode-option:has(input:checked){border-color:var(--green);background:#f4f9e9}
+.mode-option input{accent-color:var(--green);margin-top:4px}
+.mode-option strong,.mode-option small{display:block}
+.mode-option small{color:var(--muted);margin-top:4px}
+.tour-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(10,28,42,.65);display:grid;place-items:center;padding:20px}
+.tour-card{width:min(100%,540px);background:#fff;border-radius:18px;padding:30px;box-shadow:0 24px 70px #09182455;outline:none}
+.tour-card .eyebrow{font-size:.75rem;font-weight:800;letter-spacing:.1em;color:var(--green)}
+.tour-card h2{font-size:1.5rem;margin:12px 0}
+.tour-card p{line-height:1.6}
+.tour-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:24px}
+@media(max-width:700px){.onboarding{padding:20px}.onboarding.compact{display:block}.onboarding-fields,.mode-options{grid-template-columns:1fr}.onboarding.compact button{margin-top:14px}}
