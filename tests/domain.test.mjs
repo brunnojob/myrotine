@@ -86,7 +86,22 @@ test('inventário migra backup antigo, mantém vinculação e valida datas',()=>
 });
 test('renovação mensal preserva dia original e previsão considera ciclos',()=>{
  const asset=normalizeAssets([{id:'a',kind:'subscription',name:'Serviço',provider:'',url:'',expiresAt:'2026-01-31',cycle:'monthly',cost:1000,autoRenew:false,companyId:'',notes:'',status:'active',remindDays:7}])[0];
- const feb=renewAsset(asset);assert.equal(feb.expiresAt,'2026-02-28');assert.equal(renewAsset(feb).expiresAt,'2026-03-31');
+ const feb=renewAsset(asset,'2026-01-31');assert.equal(feb.expiresAt,'2026-02-28');assert.equal(renewAsset(feb,'2026-02-28').expiresAt,'2026-03-31');
  assert.deepEqual(assetForecast([asset],'2026-01-01',90),{due:3,amount:3000});
  assert.equal(assetAlertRecords([asset])[0].date,'2026-01-24');
+});
+
+test('garantias, contratos e manutenção usam prazo e custo corretos',()=>{
+ const base={id:'x',name:'Notebook',provider:'Loja',url:'',expiresAt:'2026-12-20',cost:250000,autoRenew:false,companyId:'',notes:'',status:'active',remindDays:30,cycle:'one_time'};
+ const warranty=normalizeAssets([{...base,kind:'warranty',purchaseDate:'2026-01-10',invoiceName:'nota.pdf',invoiceId:'doc1'}])[0];
+ assert.equal(assetForecast([warranty],'2026-12-01',30).amount,0);
+ assert.match(assetAlertRecords([warranty])[0].title,/Fim da garantia/);
+ assert.equal(renewAsset(warranty,'2026-12-20').status,'paused');
+ const contract=normalizeAssets([{...base,kind:'contract',cycle:'yearly',expiresAt:'2026-12-05',contractEnd:'2026-12-31',cost:120000}])[0];
+ const renewed=renewAsset(contract,'2026-12-05');assert.equal(renewed.expiresAt,'2027-12-05');assert.equal(renewed.contractEnd,'2027-12-31');
+ assert.match(assetAlertRecords([contract])[0].title,/Prazo de cancelamento/);
+ const maintenance=normalizeAssets([{...base,kind:'maintenance',cycle:'quarterly',expiresAt:'2026-01-31',cost:10000}])[0];
+ assert.equal(renewAsset(maintenance,'2026-02-01').expiresAt,'2026-04-30');
+ assert.equal(renewAsset(maintenance,'2026-02-01').lastMaintenance,'2026-02-01');
+ assert.throws(()=>normalizeAssets([{...warranty,invoiceName:'segredo.exe'}]));
 });
