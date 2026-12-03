@@ -40,6 +40,6 @@ test('investimentos persistem e valores antigos migram com segurança',()=>{
 test('fatura paga antes do vencimento mantém data de pagamento no backup',()=>{
  const due=record({date:'2026-12-20',status:'pending'});
  const updated=completeRecord([due],due.id)[0];
- assert.match(updated.paidAt,/^\\d{4}-\\d{2}-\\d{2}$/);
+ assert.match(updated.paidAt,/^\d{4}-\d{2}-\d{2}$/);
  assert.equal(validateBackup({...blankState(),records:[updated]}).records[0].paidAt,updated.paidAt);
 });
