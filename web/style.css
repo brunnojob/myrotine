@@ -57,3 +57,19 @@
 .finance-capital-grid strong{font-size:1.2rem;color:var(--ink)}
 .investment-panel progress{width:100%;height:8px;margin:6px 0 12px}
 @media(max-width:800px){.period-grid{grid-template-columns:1fr}.period-card p{max-width:400px}}
+
+/* Painel de Carreira */
+.career-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0 22px}
+.career-import{cursor:pointer}
+.career-resume,.career-next,.career-list{margin:24px 0}
+.career-resume textarea{width:100%;min-height:140px}
+.career-item,.career-next-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px 0;border-top:1px solid var(--line)}
+.career-item:first-of-type,.career-next-row:first-of-type{border-top:0}
+.career-item h3{margin:9px 0 4px}
+.career-item p{color:var(--muted);margin:5px 0}
+.career-item a{color:var(--green)}
+.career-next-row>div{flex:1}
+.career-next-row small{display:block;color:var(--muted);margin-top:4px}
+.career-next-row .overdue{color:#b24737;font-weight:700}
+.career-match{line-height:1.55;font-size:.88rem;max-width:760px}
+@media(max-width:700px){.career-item{align-items:flex-start;flex-direction:column}.career-next-row{align-items:flex-start}}
