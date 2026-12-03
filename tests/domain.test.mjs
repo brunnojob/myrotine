@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {alertKey,dismissAlerts,visibleAlerts,financeSummary,normalizeFinance,nextMonth,addDays,validCNPJ,normalizeRecord,completeRecord,calendar,validateBackup,blankState,percent,money,demoState} from '../web/domain.js';
+import {alertKey,dismissAlerts,visibleAlerts,financeSummary,normalizeFinance,nextMonth,addDays,validCNPJ,normalizeRecord,completeRecord,calendar,validateBackup,blankState,percent,money,demoState,normalizeCareer,parseLinkedInApplications,careerMatch} from '../web/domain.js';
 const record=(x={})=>normalizeRecord({id:'r1',type:'bill',title:'Fatura',date:'2026-01-31',amount:12345,...x});
 test('mensalidade respeita fevereiro e ano bissexto',()=>{assert.equal(nextMonth('2026-01-31'),'2026-02-28');assert.equal(nextMonth('2028-01-31'),'2028-02-29');assert.equal(nextMonth('2026-12-31'),'2027-01-31');});
 test('dias atravessam meses e anos',()=>assert.equal(addDays('2026-12-31',1),'2027-01-01'));
@@ -42,4 +42,23 @@ test('fatura paga antes do vencimento mantém data de pagamento no backup',()=>{
  const updated=completeRecord([due],due.id)[0];
  assert.match(updated.paidAt,/^\d{4}-\d{2}-\d{2}$/);
  assert.equal(validateBackup({...blankState(),records:[updated]}).records[0].paidAt,updated.paidAt);
+});
+
+test('carreira migra backup antigo sem perder registros e valida os novos',()=>{
+ const previous=blankState();delete previous.career;
+ assert.deepEqual(validateBackup(previous).career,{resumeText:'',applications:[]});
+ const entry={id:'job1',title:'Desenvolvedora',company:'Empresa',url:'https://www.linkedin.com/jobs/view/123',appliedAt:'2026-12-01',stage:'Entrevista',nextDate:'2026-12-05',nextAction:'Preparar entrevista',notes:'',vacancyText:'Java TypeScript'};
+ const data={...blankState(),career:{resumeText:'Java e TypeScript',applications:[entry]}};
+ assert.deepEqual(validateBackup(data).career,normalizeCareer(data.career));
+ assert.throws(()=>normalizeCareer({applications:[{...entry,url:'javascript:alert(1)'}]}));
+});
+test('importa CSV do LinkedIn com aspas, dedução de colunas e data',()=>{
+ const csv='Job Title,Company Name,Application Date,Job Posting URL\r\n"Engenheiro, Software",Empresa,2026-12-01,https://www.linkedin.com/jobs/view/12\r\n';
+ const apps=parseLinkedInApplications(csv);assert.equal(apps.length,1);assert.equal(apps[0].title,'Engenheiro, Software');assert.equal(apps[0].appliedAt,'2026-12-01');
+ assert.throws(()=>parseLinkedInApplications('Coluna,Errada\nA,B'));
+});
+test('comparação de vaga explica termos comuns e ausentes',()=>{
+ const match=careerMatch('Java TypeScript React','Vaga com Java e Python');
+ assert.ok(match.matched.includes('java'));assert.ok(match.missing.includes('python'));
+ assert.equal(careerMatch('Java','').score,null);
 });
