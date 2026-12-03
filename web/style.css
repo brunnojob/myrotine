@@ -88,3 +88,8 @@
 .asset-checkbox{display:flex;align-items:center;gap:10px}
 .asset-checkbox input{width:auto}
 @media(max-width:760px){.asset-item{align-items:flex-start;flex-direction:column}}
+
+.asset-document{font-size:.88rem;margin-top:10px!important;color:var(--ink)!important}
+.asset-upload{cursor:pointer}
+.text-button{border:0;background:none;color:var(--green);text-decoration:underline;cursor:pointer;font:inherit;padding:2px 4px}
+.asset-item .asset-actions{align-items:center}
