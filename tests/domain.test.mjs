@@ -46,7 +46,7 @@ test('fatura paga antes do vencimento mantém data de pagamento no backup',()=>{
 
 test('carreira migra backup antigo sem perder registros e valida os novos',()=>{
  const previous=blankState();delete previous.career;
- assert.deepEqual(validateBackup(previous).career,{resumeText:'',applications:[]});
+ assert.deepEqual(validateBackup(previous).career,{resumeText:'',resumeName:'',resumeId:'',applications:[]});
  const entry={id:'job1',title:'Desenvolvedora',company:'Empresa',url:'https://www.linkedin.com/jobs/view/123',appliedAt:'2026-12-01',stage:'Entrevista',nextDate:'2026-12-05',nextAction:'Preparar entrevista',notes:'',vacancyText:'Java TypeScript'};
  const data={...blankState(),career:{resumeText:'Java e TypeScript',applications:[entry]}};
  assert.deepEqual(validateBackup(data).career,normalizeCareer(data.career));
@@ -61,4 +61,10 @@ test('comparação de vaga explica termos comuns e ausentes',()=>{
  const match=careerMatch('Java TypeScript React','Vaga com Java e Python');
  assert.ok(match.matched.includes('java'));assert.ok(match.missing.includes('python'));
  assert.equal(careerMatch('Java','').score,null);
+});
+
+test('currículo PDF mantém metadados e texto extraído no backup',()=>{
+ const career=normalizeCareer({resumeText:'Java e TypeScript',resumeName:'curriculo.pdf',resumeId:'pdf-1',applications:[]});
+ assert.equal(validateBackup({...blankState(),career}).career.resumeName,'curriculo.pdf');
+ assert.throws(()=>normalizeCareer({...career,resumeName:'arquivo.txt'}));
 });
