@@ -44,3 +44,16 @@
 @media(max-width:700px){.onboarding{padding:20px}.onboarding.compact{display:block}.onboarding-fields,.mode-options{grid-template-columns:1fr}.onboarding.compact button{margin-top:14px}}
 
 .onboarding-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* Visão financeira por período */
+.period-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:24px 0}
+.period-card{padding:22px}
+.period-card h3{margin:0 0 14px}
+.period-card p{display:flex;justify-content:space-between;gap:12px;color:var(--muted);margin:8px 0}
+.period-card strong{color:var(--ink);white-space:nowrap}
+.finance-capital,.investment-panel{margin:24px 0}
+.finance-capital-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:16px 0}
+.finance-capital-grid p{display:flex;flex-direction:column;gap:5px;color:var(--muted)}
+.finance-capital-grid strong{font-size:1.2rem;color:var(--ink)}
+.investment-panel progress{width:100%;height:8px;margin:6px 0 12px}
+@media(max-width:800px){.period-grid{grid-template-columns:1fr}.period-card p{max-width:400px}}
