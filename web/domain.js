@@ -101,25 +101,32 @@ export function careerMatch(resume,vacancy){
  const own=new Set(tokens(resume)),matched=terms.filter(w=>own.has(w)),missing=terms.filter(w=>!own.has(w));return {score:Math.round(matched.length/terms.length*100),matched:matched.slice(0,12),missing:missing.slice(0,12)};
 }
 
-export const ASSET_KINDS={domain:'Domínio',hosting:'Hospedagem',subscription:'Assinatura',license:'Licença',certificate:'Certificado',other:'Outro'};
+export const ASSET_KINDS={domain:'Domínio',hosting:'Hospedagem',subscription:'Assinatura',license:'Licença',certificate:'Certificado',warranty:'Garantia',contract:'Contrato',maintenance:'Manutenção',other:'Outro'};
 export function normalizeAssets(raw=[],companies=[]){
  if(!Array.isArray(raw)||raw.length>1000)throw new Error('Inventário inválido.');
  const list=raw.map(x=>{if(!x||typeof x!=='object')throw new Error('Item inválido.');
-  const a={id:String(x.id??''),kind:String(x.kind??''),name:String(x.name??'').trim(),provider:String(x.provider??'').trim(),url:String(x.url??'').trim(),expiresAt:String(x.expiresAt??''),anchorDay:Number(x.anchorDay??String(x.expiresAt??'').slice(-2)),cycle:String(x.cycle??''),cost:Number(x.cost??0),autoRenew:x.autoRenew===true,companyId:String(x.companyId??''),notes:String(x.notes??'').trim(),status:String(x.status??'active'),remindDays:Number(x.remindDays??30)};
-  if(!a.id||a.id.length>100||!ASSET_KINDS[a.kind]||!a.name||a.name.length>160||a.provider.length>160||a.url.length>1000||(a.url&&!/^https:\/\//i.test(a.url))||!validDate(a.expiresAt)||!Number.isInteger(a.anchorDay)||a.anchorDay<1||a.anchorDay>31||!['monthly','yearly','one_time'].includes(a.cycle)||!Number.isSafeInteger(a.cost)||a.cost<0||!['active','paused'].includes(a.status)||![0,7,30,60].includes(a.remindDays)||a.notes.length>2000||(a.companyId&&!companies.some(c=>c.id===a.companyId)))throw new Error('Dados do inventário inválidos.');
+  const a={id:String(x.id??''),kind:String(x.kind??''),name:String(x.name??'').trim(),provider:String(x.provider??'').trim(),url:String(x.url??'').trim(),expiresAt:String(x.expiresAt??''),anchorDay:Number(x.anchorDay??String(x.expiresAt??'').slice(-2)),cycle:String(x.cycle??''),cost:Number(x.cost??0),autoRenew:x.autoRenew===true,companyId:String(x.companyId??''),notes:String(x.notes??'').trim(),status:String(x.status??'active'),remindDays:Number(x.remindDays??30),purchaseDate:String(x.purchaseDate??''),contractEnd:String(x.contractEnd??''),contractEndAnchorDay:Number(x.contractEndAnchorDay??(String(x.contractEnd??'').slice(-2)||0)),lastMaintenance:String(x.lastMaintenance??''),invoiceName:String(x.invoiceName??'').slice(0,160),invoiceId:String(x.invoiceId??'').slice(0,100)};
+  if(!a.id||a.id.length>100||!ASSET_KINDS[a.kind]||!a.name||a.name.length>160||a.provider.length>160||a.url.length>1000||(a.url&&!/^https:\/\//i.test(a.url))||!validDate(a.expiresAt)||!Number.isInteger(a.anchorDay)||a.anchorDay<1||a.anchorDay>31||!['weekly','monthly','quarterly','yearly','one_time'].includes(a.cycle)||!Number.isSafeInteger(a.cost)||a.cost<0||!['active','paused'].includes(a.status)||![0,7,30,60].includes(a.remindDays)||a.notes.length>2000||(a.purchaseDate&&!validDate(a.purchaseDate))||(a.contractEnd&&!validDate(a.contractEnd))||(a.lastMaintenance&&!validDate(a.lastMaintenance))||(a.contractEnd&&a.contractEnd<a.expiresAt)||(a.invoiceName&&!/\.(pdf|png|jpe?g)$/i.test(a.invoiceName))||(a.invoiceId.length>0&&!a.invoiceName)||(a.companyId&&!companies.some(c=>c.id===a.companyId)))throw new Error('Dados do inventário inválidos.');
   return a;});
  if(new Set(list.map(x=>x.id)).size!==list.length)throw new Error('Itens duplicados no inventário.');
  return list;
 }
 export function nextAssetDate(asset){
- if(asset.cycle==='monthly')return nextMonth(asset.expiresAt,asset.anchorDay);
- if(asset.cycle==='yearly'){const [y,m,d]=asset.expiresAt.split('-').map(Number);return localDate(new Date(y+1,m-1,Math.min(asset.anchorDay,new Date(y+1,m,0).getDate()),12));}
- return '';
+ if(asset.cycle==='weekly')return addDays(asset.expiresAt,7);
+ const n={monthly:1,quarterly:3,yearly:12}[asset.cycle];if(!n)return '';
+ const [y,m]=asset.expiresAt.split('-').map(Number),anchor=asset.anchorDay||Number(asset.expiresAt.slice(-2));
+ return localDate(new Date(y,m-1+n,Math.min(anchor,new Date(y,m+n,0).getDate()),12));
 }
-export function renewAsset(asset){return asset.cycle==='one_time'?{...asset,status:'paused'}:{...asset,expiresAt:nextAssetDate(asset)};}
+export function renewAsset(asset,completed=today()){
+ if(asset.cycle==='one_time')return {...asset,status:'paused',lastMaintenance:asset.kind==='maintenance'?completed:asset.lastMaintenance};
+ let next=nextAssetDate(asset),contractEnd=asset.contractEnd,count=0;
+ while(next<=completed&&count++<120){next=nextAssetDate({...asset,expiresAt:next});}
+ if(contractEnd&&asset.kind==='contract'){let end=nextAssetDate({...asset,expiresAt:contractEnd,anchorDay:asset.contractEndAnchorDay||Number(contractEnd.slice(-2))});let n=0;while(end<=completed&&n++<120)end=nextAssetDate({...asset,expiresAt:end,anchorDay:asset.contractEndAnchorDay||Number(contractEnd.slice(-2))});contractEnd=end;}
+ return {...asset,expiresAt:next,contractEnd,lastMaintenance:asset.kind==='maintenance'?completed:asset.lastMaintenance};
+}
 export function assetForecast(assets,start=today(),days=90){
  const end=addDays(start,days);let due=0,amount=0;
- for(const asset of assets.filter(x=>x.status==='active')){let date=asset.expiresAt,count=0;while(date<=end&&count++<100){if(date>=start){due++;amount+=asset.cost;}if(asset.cycle==='one_time')break;date=nextAssetDate({...asset,expiresAt:date});}}
+ for(const asset of assets.filter(x=>x.status==='active')){let date=asset.expiresAt,count=0;while(date<=end&&count++<100){if(date>=start){due++;amount+=asset.kind==='warranty'?0:asset.cost;}if(asset.cycle==='one_time')break;date=nextAssetDate({...asset,expiresAt:date});}}
  return {due,amount};
 }
-export function assetAlertRecords(assets){return assets.filter(a=>a.status==='active').map(a=>({id:'asset-'+a.id,type:'task',title:'Renovação: '+a.name,date:addDays(a.expiresAt,-a.remindDays),time:'09:00',reminder:0,status:'pending',assetDue:a.expiresAt,assetId:a.id}));}
+export function assetAlertRecords(assets){return assets.filter(a=>a.status==='active').map(a=>({id:'asset-'+a.id,type:'task',title:(a.kind==='warranty'?'Fim da garantia: ':a.kind==='contract'?'Prazo de cancelamento: ':a.kind==='maintenance'?'Manutenção: ':'Renovação: ')+a.name,date:addDays(a.expiresAt,-a.remindDays),time:'09:00',reminder:0,status:'pending',assetDue:a.expiresAt,assetId:a.id}));}
