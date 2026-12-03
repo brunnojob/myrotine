@@ -1,3 +1,4 @@
+import {normalizeRemotiveJobs} from '../scripts/sync-jobs.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {alertKey,dismissAlerts,visibleAlerts,financeSummary,normalizeFinance,nextMonth,addDays,validCNPJ,normalizeRecord,completeRecord,calendar,validateBackup,blankState,percent,money,demoState,normalizeCareer,parseLinkedInApplications,careerMatch} from '../web/domain.js';
@@ -67,4 +68,10 @@ test('currículo PDF mantém metadados e texto extraído no backup',()=>{
  const career=normalizeCareer({resumeText:'Java e TypeScript',resumeName:'curriculo.pdf',resumeId:'pdf-1',applications:[]});
  assert.equal(validateBackup({...blankState(),career}).career.resumeName,'curriculo.pdf');
  assert.throws(()=>normalizeCareer({...career,resumeName:'arquivo.txt'}));
+});
+
+test('vagas externas preservam fonte, endereço seguro e descrição em texto',()=>{
+ const data=normalizeRemotiveJobs({jobs:[{id:1,title:'Estágio em desenvolvimento',company_name:'Empresa',url:'https://remotive.com/remote-jobs/software-dev/123',candidate_required_location:'Worldwide',description:'<p>Java &amp; TypeScript</p>'},{id:2,title:'Ruim',company_name:'Outra',url:'javascript:alert(1)'}]},'2026-12-03T00:00:00Z');
+ assert.equal(data.jobs.length,1);assert.equal(data.jobs[0].description,'Java & TypeScript');assert.equal(data.source,'Remotive');
+ assert.throws(()=>normalizeRemotiveJobs({jobs:null}));
 });
