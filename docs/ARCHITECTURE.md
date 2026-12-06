@@ -39,8 +39,10 @@ Antes de receber dados reais de vários usuários: autenticação e autorizaçã
 
 A camada de domínio é independente da UI; o adaptador de persistência pode ser substituído por uma API. A curadoria de saúde precisa de revisão clínica formal, versionamento e processo editorial antes de ampliar para orientações personalizadas.
 
-## Assistente Coarena
+## Assistente do MyRotine
 
-`web/assistant.js` envia somente mensagens digitadas para `/api/ai/chat`. O backend `scripts/server.mjs` serve o app e usa o adaptador `scripts/coarena.mjs`; a chave vem de `COARENA_API_KEY`, nunca do cliente. O modelo padrão é `gpt-6-luna`. Feedback usa `/api/ai/feedback` e só aceita IDs gerados na mesma sessão. Respostas de IA são renderizadas como texto escapado.
+`web/assistant.js` envia a mensagem, a área escolhida e somente os campos opcionais informados pela pessoa para `/api/ai/chat`. `scripts/server.mjs` usa `scripts/openai-compatible.mjs`, um adaptador compatível com Chat Completions. A chave (`OPENAI_API_KEY`), o modelo (`OPENAI_MODEL`) e a URL (`OPENAI_BASE_URL`) ficam apenas no ambiente Node. O padrão aponta para Groq e o modelo `openai/gpt-oss-20b`, um modelo de pesos abertos. Não há feedback remoto nem gravação do histórico no servidor; as respostas são renderizadas como texto escapado. O contexto local do usuário e o PDF do currículo não são enviados automaticamente.
 
-Sessões são cookies HttpOnly/SameSite=Strict com validade de uma hora; IDs de respostas e limites ficam em memória. Não há gravação de conversas no servidor. O service worker ignora `/api/`. O servidor escuta apenas loopback e valida Host/Origin; não é um serviço público autenticado. A conta do provedor também aplica seus próprios limites. O build estático não inclui o servidor ou segredos.
+A API valida a origem HTTP/HTTPS contra o host da requisição, usa cookies HttpOnly/SameSite com validade de uma hora e limita chamadas por sessão. IDs e limites ficam em memória. O endpoint é apenas um backend de demonstração pessoal: não há autenticação multiusuário, armazenamento persistente, cotas por conta ou proteção contra abuso distribuído. GitHub Pages publica somente os arquivos estáticos e não executa essa API; a conversa por IA requer um endpoint servidor hospedado em `/api/ai/`. O service worker ignora `/api/` e não armazena respostas.
+
+A comparação das vagas acontece localmente, usando palavras do PDF e dos anúncios reais sincronizados do feed da Remotive. O percentual representa correspondência lexical e não qualidade, elegibilidade nem chance de contratação. A sincronização ocorre no workflow do site até duas vezes por dia.

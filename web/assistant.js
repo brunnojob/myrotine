@@ -1,46 +1,25 @@
 const messages = [];
-let available = null, busy = false, error = '', draft = '';
+let available = null, busy = false, error = '', draft = '', mode = 'rotina', age = null;
+const modes = [['rotina','Rotina e metas','Organização do dia e prioridades'],['exercicio','Exercício','Planos gerais de movimento'],['estudos','Estudos','Revisão, foco e aprendizagem'],['carreira','Carreira e vagas','Currículo, busca e entrevistas'],['financas','Finanças','Organização e planejamento'],['alimentacao','Refeições','Ideias flexíveis por faixa etária']];
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function assistantView() {
-  return `<div class="page-heading"><div><p class="eyebrow">UM PASSO DE CADA VEZ</p><h1>Assistente de rotina</h1><p class="sub">Converse sobre organização, prioridades e metas.</p></div></div>
-  <section class="panel panel-body ai-panel">
-  <div class="notice soft">Ao enviar, somente o texto que você escrever será compartilhado com a Coarena para gerar uma resposta. Seus registros não são enviados. Cada pergunta é independente. A conversa fica apenas na memória desta página e some ao recarregar.</div>
-  <p>As sugestões podem conter erros. O assistente não cria registros ou lembretes e não substitui orientação profissional de saúde.</p>
-  <p role="status">${available === null ? 'Verificando disponibilidade…' : available ? 'Assistente disponível' : 'IA indisponível nesta hospedagem. Use a versão com servidor Node e Coarena configurada; o GitHub Pages oferece apenas o app local.'}</p>
-  <div class="ai-messages" aria-live="polite">${messages.map((m,i)=>`<article class="ai-message"><strong>${m.role === 'user' ? 'Você' : 'Assistente'}</strong><p>${esc(m.content)}</p>${m.id?`<div class="card-actions"><button class="btn secondary" data-ai-rate="up" data-ai-index="${i}" aria-pressed="${m.rating==='up'}" ${busy?'disabled':''}>Útil</button><button class="btn secondary" data-ai-rate="down" data-ai-index="${i}" aria-pressed="${m.rating==='down'}" ${busy?'disabled':''}>Não ajudou</button></div>`:''}</article>`).join('')}</div>
-  <form id="ai-form"><label class="field">Como posso ajudar a organizar seu dia?<textarea name="message" maxlength="4000" required placeholder="Como dividir uma meta grande em passos semanais?" ${!available||busy?'disabled':''}>${esc(draft)}</textarea></label><p class="error" role="alert">${esc(error)}</p><div class="card-actions"><button class="btn" ${!available||busy?'disabled':''}>${busy?'Aguarde…':'Enviar à Coarena'}</button><button type="button" class="btn secondary" id="ai-clear" ${busy?'disabled':''}>Limpar conversa</button></div></form></section>`;
+export function assistantView(profile={}) {
+  if(age===null)age=profile.age?String(profile.age):'';
+  const selected = modes.find(x=>x[0]===mode) || modes[0];
+  const messageHTML=messages.map(m=>`<article class="ai-message ${m.role==='user'?'from-user':''}"><strong>${m.role === 'user' ? 'Você' : 'Assistente do MyRotine'}</strong><p>${esc(m.content)}</p></article>`).join('');
+  const emptyHTML=`<div class="assistant-empty"><span aria-hidden="true">✳</span><p>Qual é o seu próximo passo?</p><small>${mode==='alimentacao'?'Conte sua faixa etária, preferências e restrições. Você pode optar por informar a idade acima.':`Ex.: ${selected[2].toLocaleLowerCase()}.`}</small></div>`;
+  return `<div class="page-heading"><div><p class="eyebrow">MYROTINE · SEU APOIO PESSOAL</p><h1>Assistente do MyRotine</h1><p class="sub">Uma conversa prática para organizar seus próximos passos.</p></div></div>
+  <section class="assistant-intro"><div><span class="assistant-orbit" aria-hidden="true">m</span><div><p class="eyebrow">CONVERSA PRIVADA</p><h2>Comece pelo que importa hoje.</h2><p>Escolha um tema, conte o contexto que quiser e receba ideias em passos simples.</p></div></div><div class="assistant-status" role="status">${available === null ? 'Conectando ao assistente…' : available ? 'IA conectada · modelos abertos' : 'O modo de conversa ficará disponível quando a API do servidor for configurada.'}</div></section>
+  <section class="assistant-modes" aria-label="Escolha um tema">${modes.map(([id,title,desc])=>`<button class="assistant-mode ${mode===id?'selected':''}" type="button" data-ai-mode="${id}" aria-pressed="${mode===id}"><strong>${title}</strong><span>${desc}</span></button>`).join('')}</section>
+  <section class="panel assistant-chat"><div class="assistant-chat-head"><div><span class="tag">${selected[1]}</span><h2>Seu espaço de conversa</h2><p class="sub">Só enviamos ao provedor a mensagem e os detalhes opcionais que você decidir informar.</p></div><button type="button" class="btn secondary" id="ai-clear" ${busy?'disabled':''}>Limpar conversa</button></div>
+  <div class="assistant-context"><label class="field">Idade (opcional)<input id="ai-age" type="number" inputmode="numeric" min="1" max="120" value="${esc(age)}" placeholder="Ex.: 28"></label><label class="field">Preferências e contexto (opcional)<input id="ai-context" maxlength="400" placeholder="Ex.: vegetariana, iniciante, prova em duas semanas"></label></div>
+  <div class="ai-messages" aria-live="polite">${messageHTML||emptyHTML}</div>
+  <form id="ai-form"><label class="field" for="ai-message">Sua mensagem<textarea id="ai-message" name="message" maxlength="4000" required placeholder="Escreva sua pergunta…">${esc(draft)}</textarea></label><p class="assistant-privacy">Suas atividades, finanças e currículo não são enviados automaticamente. Não inclua senhas, dados de cartão ou informações médicas sensíveis. ${mode==='alimentacao'?'Sugestões são ideias gerais, não dieta clínica ou prescrição.':''}</p><p class="error" role="alert">${esc(error)}</p><div class="card-actions"><button class="btn" ${!available||busy?'disabled':''}>${busy?'Preparando resposta…':'Enviar mensagem'}</button></div></form></section>`;
 }
-function refresh() { if (location.hash === '#assistant') window.dispatchEvent(new Event('assistant-update')); }
-async function post(path, body) {
-  const response = await fetch(path, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(50000)});
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Não foi possível concluir. Tente novamente.');
-  return result;
-}
-export async function checkAssistant() {
-  try {const response=await fetch('/api/ai/status',{cache:'no-store'}); available=response.ok && (await response.json()).available === true;} catch {available=false;}
-  refresh();
-}
-document.addEventListener('input',e=>{if(e.target.matches('#ai-form textarea'))draft=e.target.value;});
-document.addEventListener('submit',async e=>{
-  if(e.target.id!=='ai-form')return;
-  e.preventDefault(); if(busy||!available)return;
-  const message=draft.trim(); if(!message)return;
-  busy=true;error='';refresh();
-  try {
-    const reply=await post('/api/ai/chat',{message});
-    messages.push({role:'user',content:message},{role:'assistant',...reply});draft='';
-  } catch(err) {error=err.name==='TimeoutError'?'A resposta demorou demais. Tente novamente.':err.message;}
-  finally {busy=false;refresh();}
-});
-document.addEventListener('click',async e=>{
-  const button=e.target.closest('button');if(!button||busy)return;
-  if(button.id==='ai-clear'){messages.length=0;draft='';error='';refresh();return;}
-  if(!button.dataset.aiRate)return;
-  const message=messages[Number(button.dataset.aiIndex)];if(!message?.id)return;
-  const rating=message.rating===button.dataset.aiRate?null:button.dataset.aiRate;
-  busy=true;error='';refresh();
-  try {await post('/api/ai/feedback',{id:message.id,rating});message.rating=rating;}
-  catch(err){error=err.message;}
-  finally{busy=false;refresh();}
-});
+function refresh(){if(location.hash==='#assistant')window.dispatchEvent(new Event('assistant-update'));}
+async function post(path,body){const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(50000)});const result=await response.json();if(!response.ok)throw new Error(result.error||'Não foi possível concluir. Tente novamente.');return result;}
+export async function checkAssistant(){try{const response=await fetch('/api/ai/status',{cache:'no-store'});available=response.ok&&(await response.json()).available===true;}catch{available=false;}refresh();}
+document.addEventListener('input',e=>{if(e.target.matches('#ai-form textarea'))draft=e.target.value;if(e.target.id==='ai-age')age=e.target.value;});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ai-mode]');if(b){mode=b.dataset.aiMode;error='';refresh();}});
+document.addEventListener('submit',async e=>{if(e.target.id!=='ai-form')return;e.preventDefault();if(busy||!available)return;const message=draft.trim();if(!message)return;const context={age:document.querySelector('#ai-age')?.value||'',preferences:document.querySelector('#ai-context')?.value?.trim()||''};busy=true;error='';refresh();try{const reply=await post('/api/ai/chat',{message,mode,context});messages.push({role:'user',content:message},{role:'assistant',content:reply.content});draft='';}catch(err){error=err.name==='TimeoutError'?'A resposta demorou demais. Tente novamente.':err.message;}finally{busy=false;refresh();}});
+document.addEventListener('click',e=>{if(e.target.closest('#ai-clear')){messages.length=0;draft='';error='';refresh();}});
+window.addEventListener('assistant-profile-update',()=>{age=null;});

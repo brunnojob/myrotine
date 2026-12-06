@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MyRotine">
+  <rect width="64" height="64" rx="18" fill="#142b41"/>
+  <path d="M13 39V26c0-5 7-7 10-2l8 13 8-13c3-5 10-3 10 2v13" fill="none" stroke="#d5f56b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="51" cy="47" r="4" fill="#d5f56b"/>
+</svg>

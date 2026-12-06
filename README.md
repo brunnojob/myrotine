@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="web/assets/logo.png" width="90" alt="Logo MyRotine">
+  <img src="web/assets/logo.svg" width="90" alt="Logo MyRotine">
   <h1>myrotine.</h1>
   <p><strong>Sua vida, no seu ritmo.</strong></p>
   <p>Rotina, saúde, dinheiro e trabalho.<br>Um espaço para conectar tudo o que faz parte de você.</p>
@@ -111,13 +111,13 @@ A área **Base científica** mostra instituição, edição, população e link 
 
 ## Uma identidade própria
 
-Azul profundo, verde cítrico, tipografia de sistema e um monograma que representa continuidade. Interface em português, sem fontes remotas, sem bibliotecas visuais e sem gradientes decorativos. Logo, favicon e ícones de instalação estão em [`web/assets`](web/assets).
+Azul profundo, verde cítrico, tipografia de sistema e um monograma que representa continuidade. Interface em português, sem fontes remotas ou bibliotecas visuais. Logo, favicon e ícones de instalação estão em [`web/assets`](web/assets).
 
-A marca foi criada para este projeto com geração de imagem; os tamanhos de favicon e instalação foram derivados do mesmo símbolo. A disponibilidade jurídica da marca não foi pesquisada.
+O monograma foi desenhado para o MyRotine e compartilhado entre logo, favicon e ícone de instalação. A disponibilidade jurídica da marca não foi pesquisada.
 
 ## Privacidade e limites
 
-- Os dados ficam **neste navegador**. Não há conta, telemetria ou sincronização entre dispositivos. O assistente opcional usa um servidor local e envia à Coarena somente as mensagens digitadas.
+- Os dados ficam **neste navegador**. Não há conta, telemetria ou sincronização entre dispositivos. O assistente requer um endpoint servidor configurado e envia apenas a mensagem, o tema escolhido e o contexto adicional informado.
 - O armazenamento e o backup não têm criptografia própria. Não use como cofre ou prontuário.
 - Não cadastre senhas, número completo de cartão ou CVV.
 - Limpar o navegador pode apagar os registros. Faça backups.
@@ -142,18 +142,18 @@ Os testes cobrem calendário, meses curtos, ano bissexto, dinheiro em centavos, 
 
 <div align="center"><strong>Organizar não é preencher cada minuto.<br>É abrir espaço para o que importa.</strong><br><br>Um projeto de <a href="https://github.com/brunnojob">Brunno</a>.</div>
 
-## Assistente opcional com Coarena
+## Assistente do MyRotine
 
-O assistente ajuda a organizar prioridades e metas usando `gpt-6-luna`. Cada envio é uma pergunta independente; ele não lê seus registros nem cria compromissos. Somente o texto digitado é enviado à Coarena. Conversas ficam na memória da página, sem inclusão no backup. As respostas podem ser avaliadas como **Útil** ou **Não ajudou**; clicar novamente remove a avaliação.
+O assistente cobre rotina, exercício, estudos, carreira, finanças e ideias gerais de refeições. A idade opcional salva no perfil pode preencher o contexto alimentar; preferências e restrições continuam sob controle da pessoa. Currículo, registros e contas não são lidos automaticamente. Só a mensagem, a área escolhida e os detalhes opcionais preenchidos são enviados ao provedor de IA. As conversas permanecem apenas na memória da página. Sugestões de saúde e alimentação são gerais e não substituem profissionais.
 
-Para usar no seu computador, com Node.js 22 ou superior:
+A camada de servidor aceita APIs compatíveis com OpenAI Chat Completions e modelos de pesos abertos. Groq é a configuração inicial, com `openai/gpt-oss-20b`; outros provedores compatíveis ou uma instalação própria podem ser definidos por `OPENAI_BASE_URL`, `OPENAI_MODEL` e `OPENAI_API_KEY`. Consulte o catálogo e os termos do provedor escolhido antes de uso.
+
+Para executar localmente com Node.js 22 ou superior:
 
 1. Copie `.env.example` para `.env` na raiz do projeto.
-2. Preencha `COARENA_API_KEY` em `.env` com sua chave, sem os sinais `<` e `>`.
+2. Defina `OPENAI_API_KEY` e, se necessário, `OPENAI_MODEL` e `OPENAI_BASE_URL` no `.env`.
 3. Execute `npm start` e abra `http://localhost:3000`.
 
-`COARENA_MODEL` permite trocar o modelo pelo ID listado em <https://coarena.ai/api/v1/models>. Verifique disponibilidade e limites na sua conta; não há troca automática para outro modelo nem compra de créditos. A integração usa a base OpenAI `https://coarena.ai/api/v1`, com `/chat/completions` e `/feedback`.
+A chave é lida apenas pelo processo Node. `.env` está ignorado pelo Git e o build copia somente `web/`. Nunca coloque a chave no navegador, em `web/` ou em arquivos publicados.
 
-A chave fica exclusivamente no processo Node. `.env` está ignorado pelo Git e o build copia somente `web/`. Nunca coloque a chave em código do navegador ou em arquivos de publicação.
-
-**GitHub Pages continua sendo uma demonstração estática:** sem backend, a área de IA mostra indisponibilidade e as demais funções seguem operando. O servidor incluído é pessoal, restrito a `127.0.0.1`, com validação de origem, limite por sessão e avaliação vinculada à resposta daquela sessão. Reiniciar o servidor expira as sessões. Para publicar IA para vários usuários, implemente primeiro autenticação, autorização e cotas por usuário; não exponha este servidor por proxy/túnel como serviço público.
+**Limite de hospedagem:** o workflow atual publica o site no GitHub Pages, que é estático e não executa `scripts/server.mjs`. Nesse domínio, a interface permite escrever, mas a resposta por IA fica indisponível até que `/api/ai/` seja servido por uma hospedagem Node ou função de servidor com as mesmas variáveis configuradas. O servidor incluído usa cookies HttpOnly/SameSite, valida origem, limita chamadas por sessão e mantém sessões em memória; ele não fornece login ou isolamento multiusuário e não deve ser exposto publicamente sem autenticação, cotas e uma implantação HTTPS apropriada.
