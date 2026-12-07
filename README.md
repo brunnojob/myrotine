@@ -146,14 +146,14 @@ Os testes cobrem calendário, meses curtos, ano bissexto, dinheiro em centavos, 
 
 O assistente cobre rotina, exercício, estudos, carreira, finanças e ideias gerais de refeições. A idade opcional salva no perfil pode preencher o contexto alimentar; preferências e restrições continuam sob controle da pessoa. Currículo, registros e contas não são lidos automaticamente. Só a mensagem, a área escolhida e os detalhes opcionais preenchidos são enviados ao provedor de IA. As conversas permanecem apenas na memória da página. Sugestões de saúde e alimentação são gerais e não substituem profissionais.
 
-A camada de servidor aceita APIs compatíveis com OpenAI Chat Completions e modelos de pesos abertos. Groq é a configuração inicial, com `openai/gpt-oss-20b`; outros provedores compatíveis ou uma instalação própria podem ser definidos por `OPENAI_BASE_URL`, `OPENAI_MODEL` e `OPENAI_API_KEY`. Consulte o catálogo e os termos do provedor escolhido antes de uso.
+O backend usa o Groq para executar o modelo aberto **Qwen3.8-27B** (licença Apache 2.0), sem usar serviços ou modelos da OpenAI. O plano gratuito do provedor tem cotas e limites que podem mudar; para rodar sem cobrança de API, o modelo também pode ser hospedado por você em infraestrutura compatível e configurado em `GROQ_BASE_URL`. A chave e o modelo são definidos por `GROQ_API_KEY`, `GROQ_MODEL` e `GROQ_BASE_URL`.
 
 Para executar localmente com Node.js 22 ou superior:
 
 1. Copie `.env.example` para `.env` na raiz do projeto.
-2. Defina `OPENAI_API_KEY` e, se necessário, `OPENAI_MODEL` e `OPENAI_BASE_URL` no `.env`.
+2. Defina `GROQ_API_KEY` e, se necessário, `GROQ_MODEL` e `GROQ_BASE_URL` no `.env`.
 3. Execute `npm start` e abra `http://localhost:3000`.
 
-A chave é lida apenas pelo processo Node. `.env` está ignorado pelo Git e o build copia somente `web/`. Nunca coloque a chave no navegador, em `web/` ou em arquivos publicados.
+A chave do Groq é lida apenas pelo processo Node. `.env` está ignorado pelo Git e o build copia somente `web/`. Nunca coloque a chave no navegador, em `web/` ou em arquivos publicados.
 
 **Limite de hospedagem:** o workflow atual publica o site no GitHub Pages, que é estático e não executa `scripts/server.mjs`. Nesse domínio, a interface permite escrever, mas a resposta por IA fica indisponível até que `/api/ai/` seja servido por uma hospedagem Node ou função de servidor com as mesmas variáveis configuradas. O servidor incluído usa cookies HttpOnly/SameSite, valida origem, limita chamadas por sessão e mantém sessões em memória; ele não fornece login ou isolamento multiusuário e não deve ser exposto publicamente sem autenticação, cotas e uma implantação HTTPS apropriada.
