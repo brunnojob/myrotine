@@ -146,7 +146,7 @@ Os testes cobrem calendário, meses curtos, ano bissexto, dinheiro em centavos, 
 
 O assistente cobre rotina, exercício, estudos, carreira, finanças e ideias gerais de refeições. A idade opcional salva no perfil pode preencher o contexto alimentar; preferências e restrições continuam sob controle da pessoa. Currículo, registros e contas não são lidos automaticamente. Só a mensagem, a área escolhida e os detalhes opcionais preenchidos são enviados ao provedor de IA. As conversas permanecem apenas na memória da página. Sugestões de saúde e alimentação são gerais e não substituem profissionais.
 
-O backend usa o Groq para executar o modelo aberto **Qwen3.8-27B** (licença Apache 2.0), sem usar serviços ou modelos da OpenAI. O plano gratuito do provedor tem cotas e limites que podem mudar; para rodar sem cobrança de API, o modelo também pode ser hospedado por você em infraestrutura compatível e configurado em `GROQ_BASE_URL`. A chave e o modelo são definidos por `GROQ_API_KEY`, `GROQ_MODEL` e `GROQ_BASE_URL`.
+O backend usa o Groq para executar o modelo aberto **Qwen3.8-27B** (licença Apache 2.0), sem usar serviços ou modelos da OpenAI. O plano gratuito do provedor tem cotas e limites que podem mudar; para rodar sem cobrança de API, o modelo também pode ser hospedado por você em infraestrutura compatível e configurado em `GROQ_BASE_URL`. A chave e o modelo são definidos por `GROQ_API_KEY`, `GROQ_MODEL` e `GROQ_BASE_URL`. Para uma instalação local compatível, deixe a chave vazia e configure a URL do endpoint.
 
 Para executar localmente com Node.js 22 ou superior:
 
