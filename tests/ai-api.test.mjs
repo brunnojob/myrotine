@@ -25,7 +25,7 @@ test('Groq adapter validates requests and hides upstream errors',async()=>{
   for(const message of ['',null,{},'x'.repeat(4001)])await assert.rejects(()=>client.chat({message}),{status:400});
   await assert.rejects(()=>client.chat({message:'hello'}),err=>err.status===502&&!err.message.includes('secret'));
   await assert.rejects(()=>createGroqClient().chat({message:'hello'}),{status:503});
-  const limited=createGroqClient({key:'x',fetchImpl:async()=>new Response('',{status:429})});
+  const local=createGroqClient({baseURL:'http://127.0.0.1:11434/v1',model:'qwen2.5:7b',fetchImpl:async(_url,options)=>{assert.equal(options.headers.Authorization,undefined);return Response.json({choices:[{message:{content:'Resposta local'}}]});}});\n  assert.equal(local.available,true);\n  assert.equal((await local.chat({message:'Teste'})).content,'Resposta local');\n  const limited=createGroqClient({key:'x',fetchImpl:async()=>new Response('',{status:429})});
   await assert.rejects(()=>limited.chat({message:'hello'}),{status:429});
 });
 
