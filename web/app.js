@@ -1,5 +1,6 @@
 import {assistantView as assistant, checkAssistant} from './assistant.js';
 import {extractPDFText} from './pdf-resume.js';
+import {CAREER_AREAS,CAREER_LEVELS,CAREER_WORK,suggestCareerArea,joonowSearchURL,linkedinSearchURL,normalizeCareerSearch,normalizeSearchJobs,rankCareerJobs,searchJoonow} from './career-search.js';
 import {alertKey,dismissAlerts,visibleAlerts,financeSummary,normalizeFinance,TYPES,CATEGORIES,today,addDays,localDate,money,percent,validCNPJ,normalizeRecord,completeRecord,calendar,blankState,validateBackup,demoState,normalizeAssets,assetForecast,assetAlertRecords,renewAsset,ASSET_KINDS,normalizeCareer,parseLinkedInApplications,careerMatch,CAREER_STAGES} from './domain.js';
 import {sources,ageGroups} from './evidence.js';
 const $=s=>document.querySelector(s), KEY='myrotine.v1';
@@ -8,7 +9,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const icons={grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 4h1m6 0h1"/>',card:'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/>',heart:'<path d="M20 5c-3-3-6-1-8 1-2-2-5-4-8-1-4 4 1 10 8 15 7-5 12-11 8-15Z"/><path d="M4 12h4l2-3 3 6 2-3h5"/>',case:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12c5 4 13 4 18 0M12 12v5"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',book:'<path d="M12 5c-3-2-6-2-10-1v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 1Zm0 0v15"/>',settings:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="16" cy="17" r="3"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="m5 12 4 4L19 6"/>',bell:'<path d="M5 16V9a7 7 0 0 1 14 0v7l2 2H3l2-2Zm5 5h4"/>',search:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>',menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',leaf:'<path d="M20 3C6 2 1 9 6 16c7 5 14 0 14-13ZM4 21 15 10"/>',activity:'<path d="M2 12h5l3-9 4 18 3-9h5"/>',shield:'<path d="m12 2 8 4v6c0 5-8 10-8 10S4 17 4 12V6l8-4Z"/><path d="m8 12 3 3 5-6"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'};
 const icon=n=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[n]||icons.grid}</svg>`;
 let persistent=blankState(),storageError=false;try{const raw=localStorage.getItem(KEY);if(raw){persistent=validateBackup(JSON.parse(raw));const cards=persistent.finance.cards;const original=cards.find(c=>c.name==='Cartão Principal');if(original){const updated={...persistent,finance:{...persistent.finance,cards:cards.map(c=>c.id===original.id?{...c,name:'Bradesco Amex Platinum Card'}:c)}};localStorage.setItem(KEY,JSON.stringify(updated));persistent=updated;}}}catch{storageError=true;}
-let externalJobs=null,jobsLoading=false,jobError='',jobQuery='',assetFilter='all';
+let externalJobs=null,linkedinJobs=[],jobsLoading=false,jobError=false,jobQuery='',assetFilter='all';
+let profileJobs={key:'',jobs:[]},resumeUpload=false;
 let demo=false,state=persistent,started=Boolean(persistent.profile.name||persistent.records.length||persistent.finance.transactions.length||persistent.finance.monthlyIncome||persistent.finance.monthlyExpenses||persistent.assets.length),selectedDate=today(),filter='all',search='',age='adult',companyFilter='',toastTimer;
 const pages={overview:['Visão geral','grid'],agenda:['Minha agenda','calendar'],finances:['Finanças','card'],health:['Saúde & bem-estar','heart'],business:['Meu negócio','case'],goals:['Metas & conquistas','target'],career:['Carreira','case'],assets:['Inventário digital','shield'],assistant:['Assistente do MyRotine','leaf'],science:['Base científica','book'],settings:['Preferências','settings']};
 const route=()=>pages[location.hash.slice(1)]?location.hash.slice(1):'overview';
@@ -53,9 +55,153 @@ async function careerPDFStore(action,id,file){
  });}
 async function extractResumePDF(file){const pdfjs=await import('./vendor/pdf.mjs');pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.mjs',import.meta.url).href;return extractPDFText(file,pdfjs);}
 function careerForm(id){const a=state.career?.applications.find(x=>x.id===id)||{title:'',company:'',url:'',appliedAt:'',stage:'Salva',nextDate:'',nextAction:'',notes:'',vacancyText:''};modal(id?'Editar candidatura':'Adicionar vaga ou candidatura',`<form id="career-form" data-id="${esc(id||'')}"><div class="form-grid"><label class="field">Cargo<input name="title" maxlength="160" value="${esc(a.title)}" required></label><label class="field">Empresa<input name="company" maxlength="160" value="${esc(a.company)}" required></label><label class="field full">Link da vaga (opcional)<input name="url" type="url" maxlength="1000" placeholder="https://..." value="${esc(a.url)}"></label><label class="field">Data da candidatura<input name="appliedAt" type="date" value="${esc(a.appliedAt)}"></label><label class="field">Etapa<select name="stage">${CAREER_STAGES.map(s=>`<option value="${esc(s)}" ${a.stage===s?'selected':''}>${esc(s)}</option>`).join('')}</select></label><label class="field">Próximo passo<input name="nextAction" maxlength="160" placeholder="Ex.: preparar entrevista" value="${esc(a.nextAction)}"></label><label class="field">Data do próximo passo<input name="nextDate" type="date" value="${esc(a.nextDate)}"></label><label class="field full">Descrição da vaga<textarea name="vacancyText" maxlength="12000" placeholder="Cole a descrição para comparar com seu currículo.">${esc(a.vacancyText)}</textarea></label><label class="field full">Anotações<textarea name="notes" maxlength="2000">${esc(a.notes)}</textarea></label></div><p class="error" id="form-error" role="alert"></p><div class="modal-footer">${id?`<button type="button" class="btn danger" data-career-delete="${esc(id)}">Excluir</button>`:''}<button type="button" class="btn secondary" data-action="close">Cancelar</button><button class="btn">Salvar</button></div></form>`);}
-async function loadExternalJobs(){jobsLoading=true;try{const response=await fetch('./jobs.json',{cache:'no-store'});if(!response.ok)throw new Error('Vagas indisponíveis agora.');const data=await response.json();if(!Array.isArray(data.jobs))throw new Error('Lista de vagas inválida.');externalJobs=data.jobs.filter(j=>/^https:\/\/remotive\.com\//i.test(j.url)).slice(0,150);jobError='';}catch(err){externalJobs=[];jobError=err.message;}finally{jobsLoading=false;if(route()==='career')render();}}
-function externalJobList(data){if(externalJobs===null)return '<div class="empty">Carregando vagas externas...</div>';if(jobError)return '<div class="empty">'+esc(jobError)+'</div>';const resume=data.resumeText||'',applications=data.applications||[],query=jobQuery.toLocaleLowerCase();let jobs=externalJobs.filter(j=>!query||[j.title,j.company,j.category,j.location].some(v=>String(v).toLocaleLowerCase().includes(query))).map(j=>({...j,match:resume?careerMatch(resume,j.title+' '+j.description):null}));if(resume)jobs.sort((a,b)=>(b.match?.score??0)-(a.match?.score??0));return (!resume?'<div class="notice soft career-resume-tip">Anexe seu PDF acima para ordenar vagas por correspondência de termos com seu currículo.</div>':'')+(jobs.length?jobs.slice(0,30).map(j=>{const saved=applications.some(a=>a.url===j.url),score=j.match?.score;return `<article class="career-item"><div><span class="tag">Remotive · ${esc(j.category)}</span><h3>${esc(j.title)}</h3><p>${esc(j.company)} · ${esc(j.location||'Localização não informada')} ${j.type?'· '+esc(j.type):''}${j.published?' · Publicada '+esc(j.published.slice(0,10)):''}</p>${score!==null&&score!==undefined?`<p class="career-match"><strong>${score}% de correspondência textual com o currículo</strong> · ${esc(j.match.matched.slice(0,6).join(', ')||'Nenhum termo em comum')}</p>`:''}<a href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">Abrir anúncio original na Remotive</a></div><button class="btn secondary" data-job-save="${esc(j.id)}" ${saved?'disabled':''}>${saved?'Acompanhando':'Acompanhar vaga'}</button></article>`;}).join(''):'<div class="empty">Nenhuma vaga encontrada para esta busca.</div>');}
-function career(){const data=state.career||{resumeText:'',applications:[]},apps=[...data.applications].sort((a,b)=>(b.appliedAt||'').localeCompare(a.appliedAt||''));const next=apps.filter(a=>a.nextDate&&a.stage!=='Encerrada'&&a.stage!=='Contratada').sort((a,b)=>a.nextDate.localeCompare(b.nextDate));const active=apps.filter(a=>!['Encerrada','Contratada'].includes(a.stage));return `${heading('ESTUDOS, VAGAS E PRÓXIMOS PASSOS','Carreira','Encontre vagas externas, compare com seu PDF e acompanhe suas candidaturas.')}<div class="career-toolbar"><button class="btn" data-action="career-new">${icon('plus')} Adicionar vaga</button><label class="btn secondary career-import">Importar histórico CSV<input id="career-import" type="file" accept=".csv,text/csv" hidden></label></div><div class="notice soft">Vagas atuais de uma fonte externa. Para se candidatar, abra o anúncio e confirme os requisitos no site da empresa. O MyRotine não recebe automaticamente o status da candidatura; atualize a etapa aqui. Um CSV exportado por você pode acrescentar seu histórico sem substituir registros. Seu currículo é comparado localmente no navegador e não é enviado às fontes de vagas nem à IA sem você escolher compartilhar partes dele.</div><div class="stats">${stat('Candidaturas',String(apps.length),'Registradas e importadas','case')}${stat('Em andamento',String(active.length),'Aguardando próximos passos','activity')}${stat('Entrevistas',String(apps.filter(a=>a.stage==='Entrevista').length),'Em preparação','calendar')}${stat('Ações com data',String(next.length),'Retornos e preparação','bell')}</div><section class="panel career-resume"><div class="panel-head"><h2>Meu currículo para comparação</h2></div><div class="career-toolbar"><label class="btn secondary career-import">Anexar currículo em PDF<input id="career-resume-pdf" type="file" accept=".pdf,application/pdf" hidden></label>${data.resumeId?'<button class="btn secondary" data-action="career-download-pdf">Baixar PDF anexado</button>':''}</div><p>${data.resumeName?'Arquivo anexado: <strong>'+esc(data.resumeName)+'</strong>':data.resumeText?'Currículo antigo em texto. Anexe um PDF para substituir.':'Nenhum PDF anexado.'}</p><small>O PDF fica salvo neste navegador. O backup JSON guarda apenas o texto extraído; guarde uma cópia do PDF. A comparação olha para palavras em comum, não qualidade ou previsão de contratação.</small></section><section class="panel career-list"><div class="panel-head"><h2>Vagas reais e recentes</h2><a href="https://remotive.com/remote-jobs" target="_blank" rel="noopener noreferrer">Abrir Remotive</a></div><p class="sub">Anúncios remotos ativos do feed da Remotive, sincronizado no site até duas vezes ao dia. Confira no anúncio se a empresa aceita candidaturas do seu país. A pontuação mostra palavras em comum, não chance de contratação.</p><form id="career-job-search" class="career-toolbar"><label class="field">Buscar cargo, empresa ou local<input name="query" value="${esc(jobQuery)}" placeholder="Ex.: estágio, design, Brasil"></label><button class="btn secondary">Buscar</button></form>${externalJobList(data)}</section><section class="panel career-next"><div class="panel-head"><h2>Próximos passos</h2><button class="btn secondary" data-action="career-calendar">Exportar lembretes</button></div>${next.length?next.slice(0,8).map(a=>`<div class="career-next-row"><span class="${a.nextDate<today()?'overdue':''}">${fmtDate(a.nextDate,true)}</span><div><strong>${esc(a.nextAction||'Acompanhar candidatura')}</strong><small>${esc(a.title)} · ${esc(a.company)}</small></div><button class="row-edit" data-career-edit="${esc(a.id)}" aria-label="Editar candidatura">${icon('more')}</button></div>`).join(''):'<p class="empty">Defina uma data e um próximo passo em uma candidatura.</p>'}</section><section class="panel career-list"><div class="panel-head"><h2>Vagas e candidaturas</h2><span>${apps.length} registro(s)</span></div>${apps.length?apps.map(a=>{const m=careerMatch(data.resumeText,a.vacancyText);return `<article class="career-item"><div><span class="tag">${esc(a.stage)}</span><h3>${esc(a.title)}</h3><p>${esc(a.company)}${a.appliedAt?' · Candidatura em '+fmtDate(a.appliedAt):''}</p>${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">Abrir vaga</a>`:''}${m.score!==null&&data.resumeText?`<p class="career-match"><strong>${m.score}% de termos em comum</strong> · Em comum: ${esc(m.matched.join(', ')||'nenhum')}<br>Não encontrados no currículo: ${esc(m.missing.join(', ')||'nenhum')}</p>`:''}</div><button class="btn secondary" data-career-edit="${esc(a.id)}">Detalhes</button></article>`;}).join(''):'<div class="empty">Adicione uma vaga ou importe suas candidaturas para começar.</div>'}</section>`;}
+async function loadExternalJobs() {
+  jobsLoading = true;
+  try {
+    const response = await fetch('./jobs.json', {cache:'no-store'});
+    if (!response.ok) throw new Error('Catálogo indisponível.');
+    const data = await response.json();
+    externalJobs = normalizeSearchJobs(data.jobs, 'Remotive');
+    linkedinJobs = normalizeSearchJobs(data.linkedin?.jobs ?? [], 'LinkedIn');
+  } catch {
+    externalJobs = [];
+    jobError = true;
+  } finally {
+    jobsLoading = false;
+    updateCareerResults();
+  }
+}
+
+function updateCareerResults() {
+  const results = document.getElementById('career-results');
+  if (results) results.innerHTML = careerResults(state.career);
+}
+
+function loadProfileJobs(profile, refresh = false) {
+  const key = profile ? joonowSearchURL(profile).href : '';
+  if (key === profileJobs.key && (!refresh || profileJobs.loading)) return;
+  profileJobs.controller?.abort();
+  if (!profile) {
+    profileJobs = {key, jobs:[]};
+    return;
+  }
+  const controller = new AbortController();
+  const request = {key, controller, loading:true, jobs:[]};
+  profileJobs = request;
+  searchJoonow(profile, {signal:AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])})
+    .then(jobs => {request.jobs = jobs;})
+    .catch(() => {request.error = true;})
+    .finally(() => {
+      request.loading = false;
+      if (profileJobs === request) updateCareerResults();
+    });
+}
+
+function careerOptions(options, current) {
+  return Object.entries(options).map(([value,label]) =>
+    `<option value="${esc(value)}"${value === current ? ' selected' : ''}>${esc(label)}</option>`
+  ).join('');
+}
+
+function careerQuestions(data) {
+  if (!data.resumeText) return '';
+  const profile = data.searchProfile;
+  const area = profile?.area ?? suggestCareerArea(data.resumeText);
+  const specialty = CAREER_AREAS[area];
+  return `<form id="career-profile-form" class="career-questions">
+    <h3>O que você procura?</h3>
+    <p class="sub">Confirme a área e as preferências para buscar vagas. A Joonow recebe o cargo e os filtros escolhidos. O PDF e a comparação ficam neste navegador.</p>
+    <div class="career-question-fields">
+      <label class="field">Em que área quer trabalhar?
+        <select id="career-area" name="area">${careerOptions(Object.fromEntries(Object.entries(CAREER_AREAS).map(([key,value]) => [key,value.label])),area)}</select>
+      </label>
+      <label class="field" id="career-level-field"${area === 'other' ? ' hidden' : ''}>Qual nível você busca?
+        <select name="level"${area === 'other' ? ' disabled' : ' required'}>
+          <option value="">Escolha o nível</option>${careerOptions(CAREER_LEVELS,profile?.level)}
+        </select>
+      </label>
+      <label class="field">Que cargo quer buscar?
+        <input name="role" required maxlength="100" value="${esc(profile?.role ?? specialty.role)}" placeholder="Ex.: Analista de dados">
+      </label>
+      <label class="field"><span id="career-skills-label">${area === 'other' ? 'Quais habilidades quer usar?' : 'Com quais tecnologias ou ferramentas quer trabalhar?'}</span>
+        <input name="skills" maxlength="150" value="${esc(profile?.skills)}" placeholder="${esc(specialty.skills)}">
+      </label>
+      <label class="field">Em qual cidade ou estado?
+        <input name="location" maxlength="100" value="${esc(profile?.location ?? 'Brasil')}" placeholder="Ex.: Recife, PE">
+      </label>
+      <label class="field">Como prefere trabalhar?
+        <select name="work">${careerOptions(CAREER_WORK,profile?.work ?? 'any')}</select>
+      </label>
+    </div>
+    <button class="btn">Buscar vagas</button>
+  </form>`;
+}
+
+function careerJobCards(jobs, data) {
+  return jobs.slice(0, 30).map(job => {
+    const saved = data.applications.some(application => application.url === job.url);
+    const date = /^\d{4}-\d{2}-\d{2}/.test(job.published) ? fmtDate(job.published.slice(0,10)) : '';
+    const context = [job.company, job.location, CAREER_WORK[job.work], job.type, date].filter(Boolean).join(' · ');
+    return `<article class="career-item"><div>
+      <span class="tag">${esc(job.source)}${job.category ? ' · '+esc(job.category) : ''}</span>
+      <h3>${esc(job.title)}</h3><p>${esc(context)}</p>
+      ${job.match?.matched.length ? `<p class="career-match"><strong>Em comum com seu currículo</strong> · ${esc(job.match.matched.slice(0,6).join(', '))}</p>` : ''}
+      <a href="${esc(job.url)}" target="_blank" rel="noopener noreferrer">Ver anúncio</a>
+      ${job.applyUrl ? ` · <a href="${esc(job.applyUrl)}" target="_blank" rel="noopener noreferrer">Abrir candidatura</a>` : ''}
+    </div><button class="btn secondary" data-job-save="${esc(job.url)}" ${saved ? 'disabled' : ''}>${saved ? 'Acompanhando' : 'Acompanhar vaga'}</button></article>`;
+  }).join('');
+}
+
+function careerResults(data) {
+  const profile = data.searchProfile;
+  const linkedin = profile ? rankCareerJobs(linkedinJobs, data, jobQuery) : [];
+  const results = rankCareerJobs([...(externalJobs ?? []), ...profileJobs.jobs], data, jobQuery);
+  const brazilJobs = results.filter(job => job.source === 'Joonow');
+  const remoteJobs = results.filter(job => job.source === 'Remotive');
+  return `${profile ? `<section class="career-source">
+    <h3>LinkedIn</h3>
+    <a class="btn secondary" href="${esc(linkedinSearchURL(profile))}" target="_blank" rel="noopener noreferrer">Buscar no LinkedIn</a>
+    ${linkedin.length ? careerJobCards(linkedin,data) : '<p class="sub">Abra a busca com os filtros escolhidos para consultar as vagas no LinkedIn.</p>'}
+  </section>` : ''}
+  <section class="career-source">
+    <h3>Outras fontes</h3>
+    ${profile ? `<p class="sub"><a href="https://www.joonow.com/pt-br/vagas" target="_blank" rel="noopener noreferrer">Vagas via Joonow</a> em sites de carreira no Brasil.</p>
+      <p class="sub" role="status">${profileJobs.loading ? 'Buscando vagas na Joonow…' : profileJobs.error ? 'A Joonow está indisponível no momento. Tente buscar novamente.' : brazilJobs.length ? `${brazilJobs.length} resultado(s) da Joonow.` : 'Nenhum resultado da Joonow para estes filtros.'}</p>
+      ${careerJobCards(brazilJobs,data)}` : ''}
+    <p class="sub"><a href="https://remotive.com/remote-jobs" target="_blank" rel="noopener noreferrer">Vagas remotas da Remotive</a></p>
+    ${externalJobs === null ? '<p class="sub" role="status">Carregando catálogo da Remotive…</p>' : jobError ? '<p class="sub">Catálogo da Remotive indisponível no momento.</p>' : remoteJobs.length ? careerJobCards(remoteJobs,data) : '<p class="sub">Nenhuma vaga da Remotive corresponde à busca.</p>'}
+  </section>`;
+}
+
+function career() {
+  const data = state.career;
+  const apps = [...data.applications].sort((a,b) => (b.appliedAt || '').localeCompare(a.appliedAt || ''));
+  const active = apps.filter(a => !['Encerrada','Contratada'].includes(a.stage));
+  const next = active.filter(a => a.nextDate).sort((a,b) => a.nextDate.localeCompare(b.nextDate));
+  return `${heading('ESTUDOS, VAGAS E PRÓXIMOS PASSOS','Carreira','Use seu currículo para buscar vagas e acompanhe suas candidaturas.')}
+    <div class="career-toolbar"><button class="btn" data-action="career-new">${icon('plus')} Adicionar vaga</button><label class="btn secondary career-import">Importar histórico CSV<input id="career-import" type="file" accept=".csv,text/csv" hidden></label></div>
+    <div class="stats">${stat('Candidaturas',String(apps.length),'Registradas e importadas','case')}${stat('Em andamento',String(active.length),'Aguardando próximos passos','activity')}${stat('Entrevistas',String(apps.filter(a=>a.stage==='Entrevista').length),'Em preparação','calendar')}${stat('Ações com data',String(next.length),'Retornos e preparação','bell')}</div>
+    <section class="panel career-resume">
+      <div class="panel-head"><h2>Meu currículo</h2></div>
+      <div class="career-toolbar">
+        <input class="career-file" id="career-resume-pdf" type="file" accept=".pdf,application/pdf">
+        <label for="career-resume-pdf" class="btn secondary career-import">${data.resumeName ? 'Trocar currículo em PDF' : 'Anexar currículo em PDF'}</label>
+        ${data.resumeId ? '<button class="btn secondary" data-action="career-download-pdf">Baixar PDF anexado</button>' : ''}
+      </div>
+      <p>${data.resumeName ? 'Arquivo anexado <strong>'+esc(data.resumeName)+'</strong>' : data.resumeText ? 'Currículo recuperado do backup. Você pode anexar um PDF atualizado.' : 'Anexe um PDF com texto selecionável de até 5 MB.'}</p>
+      <small>O backup JSON inclui o texto extraído. Guarde uma cópia do PDF.</small>
+      ${careerQuestions(data)}
+    </section>
+    <section class="panel career-list">
+      <div class="panel-head"><h2>Vagas</h2></div>
+      <p class="sub">${data.searchProfile ? 'Os primeiros resultados combinam melhor com seu cargo, preferências e termos do currículo. Confirme os requisitos e a disponibilidade no anúncio.' : 'Anexe seu currículo e informe o que procura para personalizar a busca.'}</p>
+      <form id="career-job-search" class="career-toolbar"><label class="field">Filtrar resultados<input name="query" value="${esc(jobQuery)}" placeholder="Ex.: design, Recife, empresa"></label><button class="btn secondary">Filtrar</button></form>
+      <div id="career-results" tabindex="-1" aria-label="Resultados da busca de vagas">${careerResults(data)}</div>
+    </section>
+    <section class="panel career-next"><div class="panel-head"><h2>Próximos passos</h2><button class="btn secondary" data-action="career-calendar">Exportar lembretes</button></div>${next.length?next.slice(0,8).map(a=>`<div class="career-next-row"><span class="${a.nextDate<today()?'overdue':''}">${fmtDate(a.nextDate,true)}</span><div><strong>${esc(a.nextAction||'Acompanhar candidatura')}</strong><small>${esc(a.title)} · ${esc(a.company)}</small></div><button class="row-edit" data-career-edit="${esc(a.id)}" aria-label="Editar candidatura">${icon('more')}</button></div>`).join(''):'<p class="empty">Defina uma data e um próximo passo em uma candidatura.</p>'}</section><section class="panel career-list"><div class="panel-head"><h2>Vagas e candidaturas</h2><span>${apps.length} registro(s)</span></div>${apps.length?apps.map(a=>{const m=careerMatch(data.resumeText,a.vacancyText);return `<article class="career-item"><div><span class="tag">${esc(a.stage)}</span><h3>${esc(a.title)}</h3><p>${esc(a.company)}${a.appliedAt?' · Candidatura em '+fmtDate(a.appliedAt):''}</p>${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">Abrir vaga</a>`:''}${m.score!==null&&data.resumeText?`<p class="career-match"><strong>${m.score}% de termos em comum</strong> · Em comum: ${esc(m.matched.join(', ')||'nenhum')}<br>Não encontrados no currículo: ${esc(m.missing.join(', ')||'nenhum')}</p>`:''}</div><button class="btn secondary" data-career-edit="${esc(a.id)}">Detalhes</button></article>`;}).join(''):'<div class="empty">Adicione uma vaga ou importe suas candidaturas para começar.</div>'}</section>
+  `;
+}
+
 async function assetDocumentStore(action,id,file){return new Promise((resolve,reject)=>{const request=indexedDB.open('myrotine.documents',1);request.onupgradeneeded=()=>request.result.createObjectStore('files');request.onerror=()=>reject(request.error||new Error('Armazenamento indisponível.'));request.onsuccess=()=>{const db=request.result,tx=db.transaction('files',action==='get'?'readonly':'readwrite'),s=tx.objectStore('files'),op=action==='put'?s.put(file,id):action==='delete'?s.delete(id):s.get(id);let value;op.onsuccess=()=>{value=op.result;};tx.oncomplete=()=>{db.close();resolve(value);};tx.onerror=()=>{db.close();reject(tx.error||new Error('Falha no anexo.'));};};});}
 function assetForm(id){const item=state.assets.find(x=>x.id===id)||{kind:'domain',name:'',provider:'',url:'',expiresAt:today(),cycle:'yearly',cost:0,autoRenew:false,companyId:'',notes:'',status:'active',remindDays:30,purchaseDate:'',contractEnd:'',lastMaintenance:'',invoiceName:'',invoiceId:''};modal(id?'Editar item':'Adicionar item ao inventário',`<form id="asset-form" data-id="${esc(id||'')}"><p>Guarde datas e custos, sem senhas, tokens ou dados de cartão.</p><div class="form-grid"><label class="field">Tipo<select name="kind">${Object.entries(ASSET_KINDS).map(([v,l])=>`<option value="${v}" ${item.kind===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="field">Nome<input name="name" maxlength="160" required value="${esc(item.name)}" placeholder="Ex.: meu-dominio.com"></label><label class="field">Fornecedor / registrador<input name="provider" maxlength="160" value="${esc(item.provider)}" placeholder="Ex.: Registro.br"></label><label class="field">Link de gestão (opcional)<input name="url" type="url" maxlength="1000" value="${esc(item.url)}" placeholder="https://..."></label><label class="field"><span id="asset-due-label">Próximo vencimento</span><input name="expiresAt" type="date" required value="${esc(item.expiresAt)}"></label><label class="field">Periodicidade<select name="cycle">${[['weekly','Semanal'],['monthly','Mensal'],['quarterly','Trimestral'],['yearly','Anual'],['one_time','Sem recorrência']].map(([v,l])=>`<option value="${v}" ${item.cycle===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="field"><span id="asset-cost-label">Custo por renovação (R$)</span><input name="cost" type="number" min="0" max="999999999" step="0.01" value="${item.cost/100}" required></label><label class="field">Avisar antes<select name="remindDays">${[[0,'No dia'],[7,'7 dias'],[30,'30 dias'],[60,'60 dias']].map(([v,l])=>`<option value="${v}" ${item.remindDays===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="field">Contexto<select name="companyId"><option value="">Pessoal</option>${state.companies.map(c=>`<option value="${esc(c.id)}" ${item.companyId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><label class="field">Situação<select name="status"><option value="active" ${item.status==='active'?'selected':''}>Ativo</option><option value="paused" ${item.status==='paused'?'selected':''}>Pausado</option></select></label><label class="field asset-warranty">Data da compra<input name="purchaseDate" type="date" value="${esc(item.purchaseDate||'')}"></label><label class="field asset-contract">Fim do contrato<input name="contractEnd" type="date" value="${esc(item.contractEnd||'')}"><small>O vencimento acima é o prazo para pedir cancelamento.</small></label><label class="field asset-maintenance">Última manutenção<input name="lastMaintenance" type="date" value="${esc(item.lastMaintenance||'')}"></label><label class="field full asset-checkbox"><input type="checkbox" name="autoRenew" ${item.autoRenew?'checked':''}> Renovação automática no fornecedor (informativo)</label><label class="field full">Observações<textarea name="notes" maxlength="2000" placeholder="Sem credenciais ou dados sensíveis.">${esc(item.notes)}</textarea></label></div><p class="error" id="form-error" role="alert"></p><div class="modal-footer">${id?`<button type="button" class="btn danger" data-asset-delete="${esc(id)}">Excluir</button>`:''}<button type="button" class="btn secondary" data-action="close">Cancelar</button><button class="btn">Salvar item</button></div></form>`);assetTypeFields();}
 function assetTypeFields(){const kind=$('#asset-kind')?.value;if(!kind)return;for(const [sel,show] of [['.asset-warranty',kind==='warranty'],['.asset-contract',kind==='contract'],['.asset-maintenance',kind==='maintenance']])document.querySelectorAll(sel).forEach(el=>{el.classList.toggle('hide',!show);el.querySelectorAll('input').forEach(input=>input.disabled=!show);});$('#asset-due-label').textContent=kind==='warranty'?'Fim da garantia':kind==='contract'?'Prazo para cancelar':kind==='maintenance'?'Próxima manutenção':'Próximo vencimento';$('#asset-cost-label').textContent=kind==='warranty'?'Valor da compra (R$)':kind==='maintenance'?'Custo previsto por manutenção (R$)':'Custo por renovação (R$)';const cycle=$('#asset-form select[name="cycle"]');if(kind==='warranty'){cycle.value='one_time';cycle.disabled=true;}else cycle.disabled=false;}
@@ -82,7 +228,7 @@ let tourIndex=-1;
 function tourOverlay(){if(tourIndex<0)return '';const [routeName,title,description]=tourSteps[tourIndex];return `<div class="tour-backdrop" role="presentation"><section class="tour-card" role="dialog" aria-modal="true" aria-label="Tour do MyRotine" tabindex="-1"><p class="eyebrow">TOUR GUIADO · ${tourIndex+1} DE ${tourSteps.length}</p><h2>${title}</h2><p>${description}</p><div class="tour-actions"><button class="btn secondary" data-action="tour-skip">Pular tour</button>${tourIndex>0?'<button class="btn secondary" data-action="tour-prev">Anterior</button>':''}<button class="btn lime" data-action="tour-next">${tourIndex===tourSteps.length-1?'Concluir':'Próximo'}</button></div></section></div>`;}
 function showTourStep(){location.hash=tourSteps[tourIndex][0];render();$('.tour-card')?.focus();}
 function finishTour(){tourIndex=-1;if(!demo)save({...state,profile:{...state.profile,tourDone:true}});location.hash='overview';render();}
-function render(){const page=route();if(page==='career'&&externalJobs===null&&!jobsLoading)loadExternalJobs();const due=visibleAlerts(allAlertRecords(),state.alerts,today()).length;const nav=(ids)=>ids.map(id=>`<a href="#${id}" class="${page===id?'active':''}" ${page===id?'aria-current="page"':''}>${icon(pages[id][1])}${pages[id][0]}</a>`).join('');$('#app').innerHTML=`<button class="sidebar-scrim" type="button" data-action="menu-close" aria-label="Fechar menu"></button><aside class="sidebar" aria-label="Navegação principal"><a class="brand" href="#overview"><img src="assets/logo.svg" alt=""><span>myrotine<span>.</span></span></a><div class="nav-label">SEU UNIVERSO</div><nav class="nav">${nav(Object.keys(pages).filter(id=>!['assistant','science','settings'].includes(id)))}</nav><div class="nav-label" style="margin-top:15px">MAIS CONSCIÊNCIA</div><nav class="nav">${nav(['assistant','science','settings'])}</nav><div class="sidebar-bottom"><div class="privacy-chip"><strong>${icon('shield')} Seu espaço pessoal</strong>Dados salvos neste navegador.<br>Você controla sua rotina.</div><div class="profile"><div class="avatar">${esc((state.profile.name||'M').slice(0,1).toUpperCase())}</div><div><b>${esc(state.profile.name||'Meu espaço')}</b><small>${demo?'Demonstração':'Rotina pessoal'}</small></div></div></div></aside><div class="shell"><header class="topbar"><button class="icon-btn menu-toggle" data-action="menu" aria-label="Abrir menu" aria-expanded="false">${icon('menu')}</button><div class="breadcrumb">Meu espaço &nbsp; / &nbsp; <b>${pages[page][0]}</b></div><div class="top-actions"><label class="search">${icon('search')}<input id="search" type="search" placeholder="Buscar na rotina" aria-label="Buscar registros" value="${esc(search)}"></label><span class="today">${new Date().toLocaleDateString('pt-BR',{day:'numeric',month:'short'})}</span><button class="icon-btn bell" data-action="alerts" aria-label="Ver pendências">${icon('bell')}${due?`<span class="alert-count">${due}</span>`:''}</button><button class="icon-btn" data-action="profile" aria-label="Preferências">${icon('settings')}</button></div></header>${demo?'<div class="demo-banner">Modo demonstração · Dados fictícios <button data-action="exit-demo">Voltar aos meus dados</button></div>':''}<main id="main" tabindex="-1">${storageError?'<div class="notice">Não foi possível ler os dados salvos. O conteúdo anterior foi preservado no navegador. Exporte uma cópia para recuperação antes de recomeçar. <button class="btn secondary" data-action="raw-backup">Baixar cópia original</button> <button class="btn secondary" data-action="recover-reset">Recomeçar</button></div>':''}${({overview,agenda,finances,health,business,goals,career,assets,assistant:()=>assistant({age:state.profile.age}),science,settings})[page]()}<footer class="footer"><span>Desenvolvido por <a href="https://brunnodev.store/" target="_blank" rel="noopener noreferrer">BrunnoDev</a></span><span class="footer-links"><a href="https://github.com/brunnojob" target="_blank" rel="noopener noreferrer">GitHub</a><span>·</span><a href="https://github.com/brunnojob/myrotine" target="_blank" rel="noopener noreferrer">MyRotine</a></span></footer></main></div>${tourOverlay()}`;}
+function render(){const page=route();if(page==='career'){if(externalJobs===null&&!jobsLoading)loadExternalJobs();loadProfileJobs(state.career.searchProfile);}const due=visibleAlerts(allAlertRecords(),state.alerts,today()).length;const nav=(ids)=>ids.map(id=>`<a href="#${id}" class="${page===id?'active':''}" ${page===id?'aria-current="page"':''}>${icon(pages[id][1])}${pages[id][0]}</a>`).join('');$('#app').innerHTML=`<button class="sidebar-scrim" type="button" data-action="menu-close" aria-label="Fechar menu"></button><aside class="sidebar" aria-label="Navegação principal"><a class="brand" href="#overview"><img src="assets/logo.svg" alt=""><span>myrotine<span>.</span></span></a><div class="nav-label">SEU UNIVERSO</div><nav class="nav">${nav(Object.keys(pages).filter(id=>!['assistant','science','settings'].includes(id)))}</nav><div class="nav-label" style="margin-top:15px">MAIS CONSCIÊNCIA</div><nav class="nav">${nav(['assistant','science','settings'])}</nav><div class="sidebar-bottom"><div class="privacy-chip"><strong>${icon('shield')} Seu espaço pessoal</strong>Dados salvos neste navegador.<br>Você controla sua rotina.</div><div class="profile"><div class="avatar">${esc((state.profile.name||'M').slice(0,1).toUpperCase())}</div><div><b>${esc(state.profile.name||'Meu espaço')}</b><small>${demo?'Demonstração':'Rotina pessoal'}</small></div></div></div></aside><div class="shell"><header class="topbar"><button class="icon-btn menu-toggle" data-action="menu" aria-label="Abrir menu" aria-expanded="false">${icon('menu')}</button><div class="breadcrumb">Meu espaço &nbsp; / &nbsp; <b>${pages[page][0]}</b></div><div class="top-actions"><label class="search">${icon('search')}<input id="search" type="search" placeholder="Buscar na rotina" aria-label="Buscar registros" value="${esc(search)}"></label><span class="today">${new Date().toLocaleDateString('pt-BR',{day:'numeric',month:'short'})}</span><button class="icon-btn bell" data-action="alerts" aria-label="Ver pendências">${icon('bell')}${due?`<span class="alert-count">${due}</span>`:''}</button><button class="icon-btn" data-action="profile" aria-label="Preferências">${icon('settings')}</button></div></header>${demo?'<div class="demo-banner">Modo demonstração · Dados fictícios <button data-action="exit-demo">Voltar aos meus dados</button></div>':''}<main id="main" tabindex="-1">${storageError?'<div class="notice">Não foi possível ler os dados salvos. O conteúdo anterior foi preservado no navegador. Exporte uma cópia para recuperação antes de recomeçar. <button class="btn secondary" data-action="raw-backup">Baixar cópia original</button> <button class="btn secondary" data-action="recover-reset">Recomeçar</button></div>':''}${({overview,agenda,finances,health,business,goals,career,assets,assistant:()=>assistant({age:state.profile.age}),science,settings})[page]()}<footer class="footer"><span>Desenvolvido por <a href="https://brunnodev.store/" target="_blank" rel="noopener noreferrer">BrunnoDev</a></span><span class="footer-links"><a href="https://github.com/brunnojob" target="_blank" rel="noopener noreferrer">GitHub</a><span>·</span><a href="https://github.com/brunnojob/myrotine" target="_blank" rel="noopener noreferrer">MyRotine</a></span></footer></main></div>${tourOverlay()}`;}
 function modal(title,body){$('#modal').innerHTML=`<div class="modal-head"><h2>${title}</h2><button class="icon-btn" data-action="close" aria-label="Fechar">${icon('close')}</button></div><div class="modal-body">${body}</div>`;$('#modal').showModal();}
 function close(){ $('#modal').close(); }
 function recordForm(type='task',id){const r=id?state.records.find(r=>r.id===id):{type,title:'',date:today(),time:'',category:type==='bill'?'Finanças':['exercise','meal','appointment'].includes(type)?'Saúde':type==='service'?'Trabalho':'Pessoal',status:'pending',repeat:'none',amount:0,target:1,current:0,unit:'',notes:'',contact:'',companyId:'',reminder:60};if(!r)return;modal(id?'Editar registro':'Um novo espaço na sua rotina',`<form id="record-form" data-id="${esc(id||'')}"><div class="form-grid"><label class="field full">Tipo de registro<select name="type" id="record-type">${Object.entries(TYPES).map(([v,l])=>`<option value="${v}" ${r.type===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="field full">Título<input name="title" value="${esc(r.title)}" placeholder="O que você quer organizar?" required maxlength="160"></label><label class="field">Data / prazo<input type="date" name="date" value="${r.date}" required></label><label class="field">Horário<input type="time" name="time" value="${r.time}"><small>Sem horário: lembrete às 09:00.</small></label><label class="field">Área da vida<select name="category">${CATEGORIES.map(c=>`<option ${r.category===c?'selected':''}>${c}</option>`).join('')}</select></label><label class="field">Repetir<select name="repeat">${[['none','Não repetir'],['daily','Diariamente'],['weekly','Semanalmente'],['monthly','Mensalmente']].map(([v,l])=>`<option value="${v}" ${r.repeat===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="field type-money">Valor (R$)<input type="number" name="amount" min="0" max="999999999" step="0.01" value="${r.amount/100}"></label><label class="field type-contact">Cliente / profissional / local<input name="contact" value="${esc(r.contact)}" maxlength="160"></label><label class="field full type-company">Empresa<select name="companyId"><option value="">Sem empresa vinculada</option>${state.companies.map(c=>`<option value="${esc(c.id)}" ${r.companyId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><label class="field type-goal">Objetivo total<input type="number" name="target" min="0.01" step="any" max="1000000000" value="${r.target||1}"></label><label class="field type-goal">Progresso atual<input type="number" name="current" min="0" step="any" max="1000000000" value="${r.current||0}"></label><label class="field full type-goal">Unidade<input name="unit" maxlength="30" value="${esc(r.unit)}" placeholder="livros, reais, dias..."></label><label class="field">Situação<select name="status">${[['pending','Pendente'],['doing','Em andamento'],['done','Concluído / pago']].map(([v,l])=>`<option value="${v}" ${r.status===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="field">Lembrar antes<select name="reminder">${[[0,'No horário'],[15,'15 minutos'],[60,'1 hora'],[1440,'1 dia'],[4320,'3 dias']].map(([v,l])=>`<option value="${v}" ${r.reminder===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="field full">Observações<textarea name="notes" maxlength="2000" placeholder="Somente o necessário. Não inclua senhas ou dados completos de cartão.">${esc(r.notes)}</textarea></label></div><p class="error" id="form-error" role="alert"></p><div class="modal-footer">${id?`<button type="button" class="btn danger" data-delete="${esc(id)}">Excluir</button>`:''}<button type="button" class="btn secondary" data-action="close">Cancelar</button><button class="btn">Salvar registro</button></div></form>`);typeFields();}
@@ -98,7 +244,16 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  if(b.dataset.assetFilter){assetFilter=b.dataset.assetFilter;render();return;}
  if(b.dataset.assetRenew){const id=b.dataset.assetRenew,item=state.assets.find(x=>x.id===id);if(!item)return;confirmAction('Registrar renovação?',item.cycle==='one_time'?'O item sem recorrência será pausado.':item.kind==='maintenance'?'A manutenção será registrada hoje e a próxima data será calculada.':'A data será avançada para o próximo período. Registre o pagamento em Finanças separadamente, se desejar.',()=>{const assets=normalizeAssets(state.assets.map(x=>x.id===id?renewAsset(x):x),state.companies);save({...state,assets});});return;}
  if(b.dataset.assetDelete){const id=b.dataset.assetDelete;close();confirmAction('Excluir item?','O item será removido do inventário. Outros registros serão preservados.',()=>{const item=state.assets.find(x=>x.id===id);if(save({...state,assets:state.assets.filter(x=>x.id!==id)})&&item?.invoiceId)assetDocumentStore('delete',item.invoiceId).catch(()=>{});});return;}
- if(b.dataset.jobSave){const job=externalJobs?.find(j=>j.id===b.dataset.jobSave);if(!job)return;try{const item={id:crypto.randomUUID(),title:job.title,company:job.company,url:job.url,appliedAt:'',stage:'Salva',nextDate:'',nextAction:'',notes:'Fonte: Remotive · '+job.location,vacancyText:job.description.slice(0,12000)};const career=normalizeCareer({...state.career,applications:[...state.career.applications,item]});if(save({...state,career})){render();toast('Vaga adicionada ao acompanhamento.');}}catch(err){toast(err.message);}return;}
+ if(b.dataset.jobSave){
+  const job=[...(externalJobs ?? []),...linkedinJobs,...profileJobs.jobs].find(j=>j.url===b.dataset.jobSave);
+  if(!job||state.career.applications.some(a=>a.url===job.url))return;
+  try{
+   const item={id:crypto.randomUUID(),title:job.title,company:job.company,url:job.url,appliedAt:'',stage:'Salva',notes:[job.source,job.location].filter(Boolean).join(' · '),vacancyText:job.description};
+   const career=normalizeCareer({...state.career,applications:[...state.career.applications,item]});
+   if(save({...state,career})){render();toast('Vaga adicionada ao acompanhamento.');}
+  }catch(err){toast(err.message);}
+  return;
+ }
  if(b.dataset.careerDelete){const id=b.dataset.careerDelete;close();confirmAction('Excluir candidatura?','Este registro será removido do Painel de Carreira.',()=>save({...state,career:{...state.career,applications:state.career.applications.filter(x=>x.id!==id)}}));return;}
  if(b.dataset.financeEdit)return financeForm(b.dataset.financeEdit);
  if(b.dataset.cardEdit)return cardForm(b.dataset.cardEdit);
@@ -148,7 +303,26 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 });
 document.addEventListener('submit',e=>{
  if(e.target.id==='asset-form'){e.preventDefault();const form=e.target,raw=Object.fromEntries(new FormData(form));try{const previous=state.assets.find(x=>x.id===form.dataset.id)||{};const item={...previous,...raw,id:form.dataset.id||crypto.randomUUID(),cost:Math.round(Number(raw.cost)*100),autoRenew:raw.autoRenew==='on',remindDays:Number(raw.remindDays),cycle:raw.kind==='warranty'?'one_time':raw.cycle,anchorDay:Number(raw.expiresAt.slice(-2)),contractEnd:raw.kind==='contract'?raw.contractEnd||'':'',contractEndAnchorDay:raw.kind==='contract'&&raw.contractEnd?Number(raw.contractEnd.slice(-2)):0,purchaseDate:raw.kind==='warranty'?raw.purchaseDate||'':'',lastMaintenance:raw.kind==='maintenance'?raw.lastMaintenance||'':''};const assets=normalizeAssets(form.dataset.id?state.assets.map(x=>x.id===item.id?item:x):[...state.assets,item],state.companies);if(save({...state,assets})){started=true;close();render();toast('Item salvo no inventário.');}}catch(err){$('#form-error').textContent=err.message;}return;}
- if(e.target.id==='career-job-search'){e.preventDefault();jobQuery=String(new FormData(e.target).get('query')||'').trim().slice(0,100);render();return;}
+ if(e.target.id==='career-job-search'){
+  e.preventDefault();
+  jobQuery=String(new FormData(e.target).get('query')||'').trim().slice(0,100);
+  updateCareerResults();
+  return;
+ }
+ if(e.target.id==='career-profile-form'){
+  e.preventDefault();
+  try{
+   const searchProfile=normalizeCareerSearch(Object.fromEntries(new FormData(e.target)));
+   if(save({...state,career:{...state.career,searchProfile}})){
+    jobQuery='';
+    loadProfileJobs(searchProfile,true);
+    render();
+    const results=$('#career-results');
+    results?.focus();
+   }
+  }catch(err){toast(err.message);}
+  return;
+ }
  if(e.target.id==='career-form'){e.preventDefault();const f=e.target,raw=Object.fromEntries(new FormData(f));try{const item={id:f.dataset.id||crypto.randomUUID(),...raw};const applications=f.dataset.id?state.career.applications.map(x=>x.id===item.id?item:x):[...state.career.applications,item];const career=normalizeCareer({...state.career,applications});if(save({...state,career})){close();render();toast('Candidatura salva.');}}catch(err){$('#form-error').textContent=err.message;}return;}
  if(e.target.id==='onboarding-form'){e.preventDefault();const f=e.target,raw=Object.fromEntries(new FormData(f));const age=Number(raw.age);if(!Number.isInteger(age)||age<1||age>120||!['finance','agenda','exercise','life'].includes(raw.mode))return toast('Informe sua idade e escolha um modo.');if(save({...state,profile:{...state.profile,age,student:raw.student==='yes',mode:raw.mode,tourDone:false}})){started=true;tourIndex=0;showTourStep();}return;}
 
@@ -161,7 +335,44 @@ if(e.target.id==='record-form'){e.preventDefault();const form=e.target;try{const
  if(e.target.id==='profile-form'){e.preventDefault();const profile=Object.fromEntries(new FormData(e.target));profile.name=profile.name.trim();profile.age=profile.age?Number(profile.age):null;if(!profile.name)return toast('Informe seu nome.');if(profile.age!==null&&(!Number.isInteger(profile.age)||profile.age<1||profile.age>120))return toast('Informe uma idade entre 1 e 120 anos.');if(save({...state,profile:{...state.profile,name:profile.name,focus:profile.focus,age:profile.age}})){window.dispatchEvent(new Event('assistant-profile-update'));started=true;location.hash='overview';render();toast('Seu espaço foi atualizado.');}}
 });
 document.addEventListener('change',async e=>{if(e.target.id==='record-type')typeFields();if(e.target.id==='asset-kind')assetTypeFields();if(e.target.id==='company-filter'){companyFilter=e.target.value;render();}if(e.target.dataset.status){if(save({...state,records:state.records.map(r=>r.id===e.target.dataset.status?{...r,status:e.target.value}:r)})){render();toast('Etapa atualizada.');}}if(e.target.dataset.assetDoc){const file=e.target.files?.[0],item=state.assets.find(x=>x.id===e.target.dataset.assetDoc);if(!file||!item)return;try{if(file.size>5_000_000||file.size<20||!(/\.(pdf|png|jpe?g)$/i.test(file.name)))throw new Error('Use PDF, JPG ou PNG de até 5 MB.');const head=new Uint8Array(await file.slice(0,8).arrayBuffer()),pdf=head[0]===37&&head[1]===80&&head[2]===68&&head[3]===70,png=head[0]===137&&head[1]===80&&head[2]===78&&head[3]===71,jpg=head[0]===255&&head[1]===216;if(!((/\.pdf$/i.test(file.name)&&pdf)||(/\.png$/i.test(file.name)&&png)||(/\.jpe?g$/i.test(file.name)&&jpg)))throw new Error('Formato do arquivo não confere com a extensão.');const invoiceId=crypto.randomUUID(),assets=normalizeAssets(state.assets.map(x=>x.id===item.id?{...x,invoiceName:file.name,invoiceId}:x),state.companies);await assetDocumentStore('put',invoiceId,file);if(save({...state,assets})){if(item.invoiceId)assetDocumentStore('delete',item.invoiceId).catch(()=>{});render();toast('Comprovante anexado neste navegador.');}else await assetDocumentStore('delete',invoiceId);}catch(err){toast('Anexo não salvo: '+err.message);}finally{e.target.value='';}return;}
- if(e.target.id==='career-resume-pdf'){const file=e.target.files?.[0];if(!file)return;try{toast('Lendo o PDF...');const resumeText=await extractResumePDF(file),resumeId=crypto.randomUUID(),oldId=state.career?.resumeId;const career=normalizeCareer({...state.career,resumeText,resumeName:file.name,resumeId});await careerPDFStore('put',resumeId,file);if(save({...state,career})){if(oldId)careerPDFStore('delete',oldId).catch(()=>{});render();toast('PDF anexado e currículo analisado neste navegador.');}else await careerPDFStore('delete',resumeId);}catch(err){toast('PDF não anexado: '+err.message);}finally{e.target.value='';}return;}
+ if(e.target.id==='career-area'){
+  const form=e.target.form,{level,role,skills}=form.elements;
+  const area=e.target.value,specialty=CAREER_AREAS[area];
+  $('#career-level-field').hidden=area==='other';
+  level.required=area!=='other';
+  level.disabled=area==='other';
+  if(Object.values(CAREER_AREAS).some(option=>option.role===role.value))role.value=specialty.role;
+  skills.placeholder=specialty.skills;
+  $('#career-skills-label').textContent=area==='other'?'Quais habilidades quer usar?':'Com quais tecnologias ou ferramentas quer trabalhar?';
+  return;
+ }
+ if(e.target.id==='career-resume-pdf'){
+  const input=e.target,file=input.files?.[0];
+  if(!file||resumeUpload)return;
+  const wasDemo=demo,oldId=state.career.resumeId,resumeId=crypto.randomUUID();
+  resumeUpload=true;
+  input.disabled=true;
+  try{
+   toast('Lendo o PDF…');
+   const resumeText=await extractResumePDF(file);
+   const resumeName=file.name.length>160?file.name.slice(0,156)+file.name.slice(-4):file.name;
+   await careerPDFStore('put',resumeId,file);
+   if(wasDemo!==demo||oldId!==state.career.resumeId){
+    await careerPDFStore('delete',resumeId);
+    return;
+   }
+   const career=normalizeCareer({...state.career,resumeText,resumeName,resumeId,searchProfile:null});
+   if(save({...state,career})){
+    if(oldId)careerPDFStore('delete',oldId).catch(()=>{});
+    jobQuery='';
+    render();
+    $('#career-area')?.focus();
+    toast('PDF anexado. Confirme os dados para buscar vagas.');
+   }else await careerPDFStore('delete',resumeId);
+  }catch(err){toast('PDF não anexado. '+err.message);}
+  finally{resumeUpload=false;input.value='';input.disabled=false;}
+  return;
+ }
  if(e.target.id==='career-import'){const file=e.target.files?.[0];if(!file)return;try{if(file.size>5_000_000)throw new Error('CSV maior que 5 MB.');const incoming=parseLinkedInApplications(await file.text());const current=state.career?.applications||[];const key=x=>x.url?x.url.toLowerCase():[x.title,x.company,x.appliedAt].map(v=>v.toLocaleLowerCase()).join('|');const known=new Set(current.map(key));const unique=incoming.filter(x=>{const k=key(x);if(known.has(k))return false;known.add(k);return true;});if(!unique.length){toast('Todas as candidaturas já estão cadastradas.');return;}const career=normalizeCareer({...state.career,applications:[...current,...unique]});confirmAction('Importar candidaturas?',`Adicionar ${unique.length} candidatura(s) deste CSV? Os registros existentes serão preservados.`,()=>{if(save({...state,career}))toast('Candidaturas importadas.');});}catch(err){toast('Importação não concluída: '+err.message);}finally{e.target.value='';}return;}
  if(e.target.id==='import'){const file=e.target.files?.[0];if(!file)return;try{if(file.size>5_000_000)throw new Error('Arquivo maior que 5 MB.');const data=validateBackup(JSON.parse(await file.text()));confirmAction('Restaurar backup?',`Substituir os dados atuais por ${data.records.length} registros e ${data.companies.length} empresas?`,()=>{if(save(data)){started=true;toast('Backup restaurado.');}});}catch(err){toast('Backup não importado: '+err.message);}finally{e.target.value='';}}});
 let searchTimer;document.addEventListener('input',e=>{if(e.target.id==='search'){const value=e.target.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{search=value;if(!['overview','agenda','finances','business','goals','career'].includes(route()))location.hash='agenda';render();const input=$('#search');input?.focus();},250);}});

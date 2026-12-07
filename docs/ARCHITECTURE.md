@@ -45,4 +45,8 @@ A camada de domínio é independente da UI; o adaptador de persistência pode se
 
 A API valida a origem HTTP/HTTPS contra o host da requisição, usa cookies HttpOnly/SameSite com validade de uma hora e limita chamadas por sessão. IDs e limites ficam em memória. O endpoint é apenas um backend de demonstração pessoal: não há autenticação multiusuário, armazenamento persistente, cotas por conta ou proteção contra abuso distribuído. GitHub Pages publica somente os arquivos estáticos e não executa essa API; a conversa por IA requer um endpoint servidor hospedado em `/api/ai/`. O service worker ignora `/api/` e não armazena respostas.
 
-A comparação das vagas acontece localmente, usando palavras do PDF e dos anúncios reais sincronizados do feed da Remotive. O percentual representa correspondência lexical e não qualidade, elegibilidade nem chance de contratação. A sincronização ocorre no workflow do site até duas vezes por dia.
+## Carreira
+
+O PDF fica no IndexedDB. O texto extraído e as preferências de busca ficam no estado local e entram no backup JSON. A área é sugerida a partir de termos do PDF e pode ser corrigida na tela. O ranking compara cargo, nível, preferências e termos em comum com o currículo. A coincidência de termos serve para ordenar resultados e não mede elegibilidade.
+
+O site estático consulta a API pública da Joonow ao buscar vagas. O artefato `jobs.json` contém o feed da Remotive e, quando `SERPAPI_KEY` está configurada no workflow, um índice de anúncios que apontam para vagas do LinkedIn. O botão de busca do LinkedIn usa o cargo e os filtros confirmados. As consultas são independentes da API de IA.

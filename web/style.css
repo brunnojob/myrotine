@@ -72,6 +72,17 @@
 .career-next-row small{display:block;color:var(--muted);margin-top:4px}
 .career-next-row .overdue{color:#b24737;font-weight:700}
 .career-match{line-height:1.55;font-size:.88rem;max-width:760px}
+.career-file{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+.career-file:focus-visible+.career-import{outline:2px solid var(--green);outline-offset:3px}
+.career-questions,.career-source{padding:20px 24px;border-top:1px solid var(--line)}
+.career-questions h3,.career-source h3{margin:0 0 10px}
+.career-question-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:0 16px;margin:16px 0}
+.career-question-fields .field[hidden]{display:none}
+.career-source>.btn{margin:0 0 10px}
+.career-source .career-item{padding-left:0;padding-right:0}
+.career-source a:not(.btn){color:var(--green)}
+@media(max-width:640px){.career-questions,.career-source{padding:16px}}
+
 @media(max-width:700px){.career-item{align-items:flex-start;flex-direction:column}.career-next-row{align-items:flex-start}}
 
 .career-list .career-item .career-match{margin:10px 0}.career-list .career-item button:disabled{opacity:.55;cursor:default}.career-list .career-toolbar .field{min-width:min(100%,340px);flex:1}.career-list .career-toolbar input{width:100%}
