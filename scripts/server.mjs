@@ -4,7 +4,7 @@ import { resolve, extname, sep } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { ApiError, createGroqClient } from './groq.mjs';
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webmanifest':'application/manifest+json'};
-const security = {'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"};
+const security = {'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; connect-src 'self' https://www.joonow.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"};
 export function createApp({root = resolve('web'), key = process.env.GROQ_API_KEY, model = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b', baseURL = process.env.GROQ_BASE_URL, client = createGroqClient({key, model, baseURL})} = {}) {
   const sessions = new Map();
   function session(req, res) {

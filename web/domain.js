@@ -1,3 +1,5 @@
+import {normalizeCareerSearch} from './career-search.js';
+export {careerMatch} from './career-search.js';
 export const TYPES = {task:'Rotina',bill:'Fatura',appointment:'Consulta',service:'Serviço',goal:'Meta',meal:'Alimentação',exercise:'Exercício'};
 export const CATEGORIES = ['Pessoal','Saúde','Finanças','Trabalho','Estudos','Família'];
 export const today = () => localDate(new Date());
@@ -75,7 +77,7 @@ export function normalizeCareer(raw={}){
   if(!a.id||a.id.length>100||!a.title||a.title.length>160||!a.company||a.company.length>160||a.url.length>1000||(a.url&&!/^https:\/\//i.test(a.url))||(a.appliedAt&&!validDate(a.appliedAt))||(a.nextDate&&!validDate(a.nextDate))||!CAREER_STAGES.includes(a.stage)||a.nextAction.length>160||a.notes.length>2000||a.vacancyText.length>12000)throw new Error('Dados de candidatura inválidos.');
   return a;
  });if(new Set(applications.map(x=>x.id)).size!==applications.length)throw new Error('Candidaturas duplicadas.');
- const resumeName=String(raw?.resumeName??'').slice(0,160),resumeId=String(raw?.resumeId??'').slice(0,100);if(resumeName&&!/\.pdf$/i.test(resumeName))throw new Error('Currículo deve ser PDF.');return {resumeText,resumeName,resumeId,applications};
+ const resumeName=String(raw?.resumeName??'').slice(0,160),resumeId=String(raw?.resumeId??'').slice(0,100);if(resumeName&&!/\.pdf$/i.test(resumeName))throw new Error('Currículo deve ser PDF.');return {resumeText,resumeName,resumeId,applications,...(resumeText && raw?.searchProfile ? {searchProfile:normalizeCareerSearch(raw.searchProfile)} : {})};
 }
 export function parseCareerCSV(text){
  if(typeof text!=='string'||text.length>5_000_000)throw new Error('CSV muito grande.');
@@ -93,12 +95,6 @@ export function parseLinkedInApplications(text){
  if(title<0||company<0)throw new Error('CSV sem as colunas de cargo e empresa. Extraia o arquivo Job Applications.csv da exportação do LinkedIn.');
  const applications=[];for(const row of rows){if(!row.some(x=>x.trim()))continue;const t=String(row[title]||'').trim(),c=String(row[company]||'').trim();if(!t||!c)continue;const link=String(row[url]||'').trim();applications.push({id:crypto.randomUUID(),title:t.slice(0,160),company:c.slice(0,160),url:/^https:\/\//i.test(link)?link.slice(0,1000):'',appliedAt:date<0?'':importDate(row[date]),stage:'Candidatura enviada',nextDate:'',nextAction:'',notes:'',vacancyText:''});if(applications.length>5000)throw new Error('CSV com candidaturas demais.');}
  if(!applications.length)throw new Error('Nenhuma candidatura encontrada no CSV.');return applications;
-}
-const STOP_WORDS=new Set('a o as os de da do das dos em para por com e ou um uma no na nos nas que como seu sua seus suas the and for with from this that are you your job role vaga trabalho experiencia experience requisitos requirements desejavel obrigatorio sobre empresa our will have mais menos ser ter'.split(' '));
-export function careerMatch(resume,vacancy){
- const tokens=s=>[...new Set(String(s||'').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/[a-z0-9+#.]{3,}/g)||[])].filter(w=>!STOP_WORDS.has(w));
- const terms=tokens(vacancy);if(!terms.length)return {score:null,matched:[],missing:[]};
- const own=new Set(tokens(resume)),matched=terms.filter(w=>own.has(w)),missing=terms.filter(w=>!own.has(w));return {score:Math.round(matched.length/terms.length*100),matched:matched.slice(0,12),missing:missing.slice(0,12)};
 }
 
 export const ASSET_KINDS={domain:'Domínio',hosting:'Hospedagem',subscription:'Assinatura',license:'Licença',certificate:'Certificado',warranty:'Garantia',contract:'Contrato',maintenance:'Manutenção',other:'Outro'};

@@ -126,6 +126,12 @@ O monograma foi desenhado para o MyRotine e compartilhado entre logo, favicon e 
 
 Veja [segurança](SECURITY.md), [arquitetura e decisões](docs/ARCHITECTURE.md) e [o que vem depois](docs/ROADMAP.md).
 
+## Busca de vagas na Carreira
+
+Anexe um PDF com texto selecionável. Confirme a área sugerida, o cargo e as preferências. Para TI, escolha entre estágio, júnior, pleno e sênior. O navegador compara as vagas com o currículo. A Joonow recebe somente o cargo e os filtros da busca, incluindo nível, região e modalidade. O botão **Buscar no LinkedIn** abre a busca do próprio LinkedIn com os filtros preenchidos.
+
+A Joonow funciona sem chave e a Remotive é atualizada pelo workflow **Publish Pages**. Para incluir no painel vagas do LinkedIn indexadas no Google Jobs, configure `SERPAPI_KEY` nos segredos de Actions do repositório. O workflow faz quatro consultas gerais por execução, com até duas execuções agendadas por dia. A chave fica no workflow e a seleção por currículo acontece no navegador. O botão **Buscar no LinkedIn** funciona mesmo quando o índice está indisponível. [Documentação da Joonow](https://www.joonow.com/pt-br/desenvolvedores) · [Google Jobs API da SerpApi](https://serpapi.com/google-jobs-api)
+
 ## Qualidade e contribuição
 
 ```bash
