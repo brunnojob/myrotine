@@ -8,6 +8,7 @@ const systemPrompt = `Você é o Assistente do MyRotine. Ajude a pessoa a organi
 
 export function createGroqClient({key = process.env.GROQ_API_KEY, model = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b', baseURL = process.env.GROQ_BASE_URL || defaultBase, fetchImpl = fetch} = {}) {
   const endpoint = String(baseURL).replace(/\/+$/, '');
+  const requiresKey = new URL(endpoint).hostname === 'api.groq.com';
   return {
     available: Boolean(key) || !requiresKey, model,
     async chat({message, mode = 'rotina', context = {}}) {
