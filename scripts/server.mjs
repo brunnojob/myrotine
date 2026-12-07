@@ -26,7 +26,7 @@ export function createApp({root = resolve('web'), key = process.env.GROQ_API_KEY
     try {
       const pathname = new URL(req.url, 'http://localhost').pathname;
       if (pathname.startsWith('/api/')) {
-        if (pathname === '/api/ai/status' && req.method === 'GET') return json(200, {available: Boolean(key), model: client.model || model});
+        if (pathname === '/api/ai/status' && req.method === 'GET') return json(200, {available: (client.available ?? Boolean(key)), model: client.model || model});
         if (pathname !== '/api/ai/chat') throw new ApiError(404, 'Endpoint não encontrado.');
         if (req.method !== 'POST') throw new ApiError(405, 'Método não permitido.');
         let origin;
