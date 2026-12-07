@@ -9,16 +9,16 @@ const systemPrompt = `Você é o Assistente do MyRotine. Ajude a pessoa a organi
 export function createGroqClient({key = process.env.GROQ_API_KEY, model = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b', baseURL = process.env.GROQ_BASE_URL || defaultBase, fetchImpl = fetch} = {}) {
   const endpoint = String(baseURL).replace(/\/+$/, '');
   return {
-    available: Boolean(key), model,
+    available: Boolean(key) || !requiresKey, model,
     async chat({message, mode = 'rotina', context = {}}) {
-      if (!key) throw new ApiError(503, 'Assistente sem uma chave configurada no servidor.');
+      if (requiresKey && !key) throw new ApiError(503, 'Configure GROQ_API_KEY no servidor ou informe um endpoint local compatível.');
       if (typeof message !== 'string' || !message.trim() || message.length > 4000)
         throw new ApiError(400, 'Escreva uma mensagem de até 4.000 caracteres.');
       const prompt = `Área: ${String(mode).slice(0, 30)}. Contexto escolhido pela pessoa: ${JSON.stringify(context).slice(0, 1800)}.\n\nPedido: ${message.trim()}`;
       let response;
       try {
         response = await fetchImpl(`${endpoint}/chat/completions`, {
-          method: 'POST', headers: {'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json'},
+          method: 'POST', headers: {...(key ? {'Authorization': `Bearer ${key}`} : {}), 'Content-Type': 'application/json'},
           body: JSON.stringify({model, max_tokens: 1200, messages: [{role: 'system', content: systemPrompt}, {role: 'user', content: prompt}]}),
           signal: AbortSignal.timeout(45000), redirect: 'error'
         });
